@@ -11995,6 +11995,12 @@ setupAnimator(humanoid)
 flying = false
 local flySpeed = 3
 local currentFlySpeed = 3
+function setFlyV1Speed(newSpeed)
+    local v = tonumber(newSpeed)
+    if not v then return end
+    flySpeed = v
+    currentFlySpeed = v
+end
 local pressed = {Up=false,Down=false,Left=false,Right=false}
 local moving = false
 local savedOrientation = nil
@@ -32964,6 +32970,17 @@ do
     local currentFlyV3Speed = flyV3BaseSpeed
     local flyV3MaxSpeed = flyV3BaseSpeed * 3
     local flyV3AccelRate = (flyV3MaxSpeed - flyV3BaseSpeed) / 1.5
+    function applyQuickFlySpeed(val)
+        local v = math.clamp(tonumber(val) or 3, 0.5, 50)
+        if typeof(setFlyV1Speed) == "function" then
+            setFlyV1Speed(v)
+        end
+        local newBase = v * 75
+        flyV3BaseSpeed = newBase
+        flyV3MaxSpeed = newBase * 3
+        flyV3AccelRate = (flyV3MaxSpeed - flyV3BaseSpeed) / 1.5
+        currentFlyV3Speed = math.clamp(currentFlyV3Speed, flyV3BaseSpeed, flyV3MaxSpeed)
+    end
     local flyV3OldGravity = workspace.Gravity
     MiniButtons = {}
     function toggleFlyV3(state)
@@ -33088,7 +33105,7 @@ do
         end
     end
     MiniPanelFrame = Instance.new("Frame")
-    MiniPanelFrame.Size = UDim2.new(0, 310, 0, 480)
+    MiniPanelFrame.Size = UDim2.new(0, 310, 0, 534)
     MiniPanelFrame.Position = UDim2.new(1, -320, 0.5, -50)
     MiniPanelFrame.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
     MiniPanelFrame.BackgroundTransparency = 0.1
@@ -33267,6 +33284,132 @@ do
                 LoopSendPartBox.Text = lspBox.Text
             end
         end)
+
+        do
+            local minSpeed, maxSpeed, defaultSpeed = 0.5, 15, 3
+            local currentVal = defaultSpeed
+            local sliderY = loopPosY + (btnHeight + gapY) * 3
+
+            local sliderFrame = Instance.new("Frame", MiniContent)
+            sliderFrame.Name = "MiniFlySpeedFrame"
+            sliderFrame.Size = UDim2.new(1 - (startX * 2), 0, 0, 42)
+            sliderFrame.Position = UDim2.new(startX, 0, 0, sliderY)
+            sliderFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+            Instance.new("UICorner", sliderFrame).CornerRadius = UDim.new(0, 6)
+            local sfStroke = Instance.new("UIStroke", sliderFrame)
+            sfStroke.Color = Color3.fromRGB(255, 50, 50)
+            sfStroke.Thickness = 1
+            sfStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+            local titleLbl = Instance.new("TextLabel", sliderFrame)
+            titleLbl.Size = UDim2.new(1, -58, 0, 18)
+            titleLbl.Position = UDim2.new(0, 8, 0, 2)
+            titleLbl.BackgroundTransparency = 1
+            titleLbl.Text = "Fly Speed [Q & E & Mobile]"
+            titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+            titleLbl.Font = Enum.Font.GothamBold
+            titleLbl.TextSize = 10
+            titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+            local valBox = Instance.new("TextBox", sliderFrame)
+            valBox.Name = "MiniFlySpeedBox"
+            valBox.Size = UDim2.new(0, 42, 0, 16)
+            valBox.Position = UDim2.new(1, -48, 0, 3)
+            valBox.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+            valBox.Text = tostring(defaultSpeed)
+            valBox.TextColor3 = Color3.fromRGB(255, 50, 50)
+            valBox.Font = Enum.Font.GothamBold
+            valBox.TextSize = 10
+            valBox.ClearTextOnFocus = false
+            Instance.new("UICorner", valBox).CornerRadius = UDim.new(0, 4)
+            local vbStroke = Instance.new("UIStroke", valBox)
+            vbStroke.Color = Color3.fromRGB(255, 50, 50)
+            vbStroke.Thickness = 1
+
+            local sliderBg = Instance.new("Frame", sliderFrame)
+            sliderBg.Size = UDim2.new(1, -16, 0, 6)
+            sliderBg.Position = UDim2.new(0, 8, 0, 28)
+            sliderBg.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+            sliderBg.BorderSizePixel = 0
+            Instance.new("UICorner", sliderBg).CornerRadius = UDim.new(1, 0)
+
+            local initRel = (defaultSpeed - minSpeed) / (maxSpeed - minSpeed)
+            local sliderFill = Instance.new("Frame", sliderBg)
+            sliderFill.Size = UDim2.new(initRel, 0, 1, 0)
+            sliderFill.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+            sliderFill.BorderSizePixel = 0
+            Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
+
+            local sliderKnob = Instance.new("Frame", sliderBg)
+            sliderKnob.Size = UDim2.new(0, 12, 0, 12)
+            sliderKnob.AnchorPoint = Vector2.new(0.5, 0.5)
+            sliderKnob.Position = UDim2.new(initRel, 0, 0.5, 0)
+            sliderKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+            sliderKnob.BorderSizePixel = 0
+            sliderKnob.ZIndex = 2
+            Instance.new("UICorner", sliderKnob).CornerRadius = UDim.new(1, 0)
+
+            local sliderBtn = Instance.new("TextButton", sliderBg)
+            sliderBtn.Size = UDim2.new(1, 0, 1, 14)
+            sliderBtn.Position = UDim2.new(0, 0, 0, -7)
+            sliderBtn.BackgroundTransparency = 1
+            sliderBtn.Text = ""
+            sliderBtn.ZIndex = 3
+
+            local function setVisualAndApply(v)
+                currentVal = math.floor(v * 10 + 0.5) / 10
+                valBox.Text = tostring(currentVal)
+                local relX = math.clamp((currentVal - minSpeed) / (maxSpeed - minSpeed), 0, 1)
+                sliderFill.Size = UDim2.new(relX, 0, 1, 0)
+                sliderKnob.Position = UDim2.new(relX, 0, 0.5, 0)
+                applyQuickFlySpeed(currentVal)
+            end
+
+            local sliding = false
+            local function updateFromInput(input)
+                local width = sliderBg.AbsoluteSize.X
+                if width <= 0 then return end
+                local relX = math.clamp((input.Position.X - sliderBg.AbsolutePosition.X) / width, 0, 1)
+                local raw = minSpeed + (maxSpeed - minSpeed) * relX
+                setVisualAndApply(raw)
+            end
+
+            sliderBtn.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    sliding = true
+                    updateFromInput(input)
+                end
+            end)
+            sliderBtn.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    sliding = false
+                end
+            end)
+            local dragConn = UserInputService.InputChanged:Connect(function(input)
+                if not ScreenGui or not ScreenGui.Parent then return end
+                if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                    updateFromInput(input)
+                end
+            end)
+            local endConn = UserInputService.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    sliding = false
+                end
+            end)
+            ScreenGui.Destroying:Connect(function()
+                if dragConn then dragConn:Disconnect() end
+                if endConn then endConn:Disconnect() end
+            end)
+
+            valBox.FocusLost:Connect(function()
+                local num = tonumber(valBox.Text)
+                if num then
+                    setVisualAndApply(math.clamp(num, minSpeed, 50))
+                else
+                    valBox.Text = tostring(currentVal)
+                end
+            end)
+        end
     end
     MiniFlyV3Btn = MiniButtons["MiniFlyV3Btn"]
     MiniFlyV3SpeedBtn = MiniButtons["MiniFlyV3SpeedBtn"]
@@ -33529,7 +33672,7 @@ do
         if not MiniPanelFrame.Visible then
             isMinPanelMinimized = false
             MiniMinimizeBtn.Text = "-"
-            MiniPanelFrame.Size = UDim2.new(0, 310, 0, 560)
+            MiniPanelFrame.Size = UDim2.new(0, 310, 0, 534)
             MiniContent.Visible = true
         end
     end)
@@ -33546,7 +33689,7 @@ do
             MiniContent.Visible = false
         else
             MiniMinimizeBtn.Text = "-"
-            game:GetService("TweenService"):Create(MiniPanelFrame, TweenInfo.new(0.25), {Size = UDim2.new(0, 310, 0, 480)}):Play()
+            game:GetService("TweenService"):Create(MiniPanelFrame, TweenInfo.new(0.25), {Size = UDim2.new(0, 310, 0, 534)}):Play()
             MiniContent.Visible = true
         end
     end)
