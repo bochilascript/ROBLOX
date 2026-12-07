@@ -151,6 +151,7 @@ local LangDict = {
     ["Execute Script"] = { EN = "Execute Script", ID = "Eksekusi Skrip" },
     ["Loop SendPart"] = { EN = "Loop SendPart", ID = "Loop Kirim Objek" },
     ["Crosshair"] = { EN = "Crosshair", ID = "Crosshair" },
+    ["Aimbot (Scope)"] = { EN = "Aimbot (Scope)", ID = "Aimbot (Scope)" },
 }
 local translatableElements = {}
 function OneTimeUnanchor()
@@ -1512,6 +1513,7 @@ do
             antiAFK = isAntiAFKActive,
             fullbright = isFullbright,
             aimbot = aimbotEnabled,
+            aimbotScope = aimbotScopeActive,
             speed = speedActive,
             clickTP = clickTPActive,
             unanchor = unanchorActive,
@@ -1562,6 +1564,7 @@ do
                 syncToggle(isAntiAFKActive, result.antiAFK, toggleAntiAFK)
                 syncToggle(isFullbright, result.fullbright, toggleFullbright)
                 syncToggle(aimbotEnabled, result.aimbot, toggleAimbot)
+                syncToggle(aimbotScopeActive, result.aimbotScope, toggleAimbotScope)
                 syncToggle(speedActive, result.speed, toggleSpeed)
                 syncToggle(clickTPActive, result.clickTP, toggleClickTP)
                 syncToggle(unanchorActive, result.unanchor, toggleUnanchor)
@@ -1766,6 +1769,7 @@ do
             { titleEN = "ESP & ESP Team", titleID = "ESP & ESP Team", descEN = "Wallhack that highlights all players (or team only) displaying their names, health, and distance.", descID = "Fitur wallhack (tembus dinding) yang nampilin nama, darah, dan jarak pemain lain/tim." },
             { titleEN = "Hitbox Expander", titleID = "Hitbox", descEN = "Expands the hitbox (HumanoidRootPart) of all other players making it extremely easy to hit them.", descID = "Membesarkan ukuran hitbox (badan) pemain lain, bikin serangan/tembakan lu pasti kena walau meleset dikit." },
             { titleEN = "Aimbot (Silent Aim)", titleID = "Aimbot", descEN = "Automatically locks your camera to the closest player. Best used for shooting games.", descID = "Otomatis ngunci arah kamera lu ke pemain terdekat. Sangat cocok buat main game tembak-tembakan FPS." },
+            { titleEN = "Aimbot (Scope)", titleID = "Aimbot (Scope)", descEN = "Auto-locks onto head within 50 studs without scoping, and at longer range locks onto the head inside your scope when holding Right Click (RMB) or scoping.", descID = "Otomatis ngunci kepala lawan dalam jarak 50 studs tanpa scope, dan untuk jarak jauh mengunci kepala di dalam scope saat tekan Klik Kanan atau sedang scope." },
             { titleEN = "Part Scanner", titleID = "Part Scanner", descEN = "Scans all parts in the map and allows you to Unanchor, Yeet, or Bring them.", descID = "Mendeteksi semua objek/part di map, lalu ngasih lu opsi buat Unanchor, Yeet (buang ke void), atau Bring (tarik ke lu)." },
             { titleEN = "Bring Part & Unanchor", titleID = "Tarik Objek & Lepas Kunci", descEN = "Pulls all unanchored parts towards you like a blackhole. Turn on Unanchor to detach buildings.", descID = "Naruh lubang hitam di karakter lu buat narik semua part. Gunakan Unanchor untuk ngelepas bangunan yang menempel." },
             { titleEN = "BTools", titleID = "BTools", descEN = "Gives you creator building tools to delete unanchored parts from the map.", descID = "Ngasi lu item alat bangun (Hammer) biar lu bisa ngapus objek/bangunan orang lain di map." },
@@ -6512,6 +6516,7 @@ CloseBtn.MouseButton1Click:Connect(function()
         if isAirwalkActive then pcall(toggleAirwalk, false) end
         if hitboxActive then pcall(toggleHitbox, false) end
         if aimbotEnabled or aimbotActive then pcall(toggleAimbot, false) end
+        if aimbotScopeActive then pcall(toggleAimbotScope, false) end
         if autoClickerActive then pcall(toggleAutoClicker, false) end
         if maxZoomActive then pcall(toggleMaxZoom, false) end
         if mainCrosshairActive then pcall(toggleMainCrosshair, false) end
@@ -11062,6 +11067,52 @@ function toggleAutoClicker(state)
     end
 end
 AutoClickerBtn.MouseButton1Click:Connect(function() toggleAutoClicker() end)
+function isValidAimbotTarget(p, targetPartName)
+    if not p or p == Player or p.Parent ~= Players then return false, nil end
+    local char = p.Character
+    if not char then return false, nil end
+    local part = (targetPartName and char:FindFirstChild(targetPartName)) or char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChild("Humanoid")
+    if not part or not hum or hum.Health <= 0 then return false, nil end
+    if p.Team and Player.Team and p.Team == Player.Team then return false, nil end
+    return true, part
+end
+
+function lockCameraToPart(cam, targetPart, smoothness)
+    if not cam or not targetPart then return end
+    local currentCFrame = cam.CFrame
+    local newCFrame = CFrame.new(currentCFrame.Position, targetPart.Position)
+    local alpha = smoothness or 0.15
+    if alpha >= 1 then
+        cam.CFrame = newCFrame
+    else
+        cam.CFrame = currentCFrame:Lerp(newCFrame, alpha)
+    end
+end
+
+function stepAimbotLock()
+    local char = Player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local myPos = char.HumanoidRootPart.Position
+    local cam = Workspace.CurrentCamera
+    if not cam then return end
+    local bestHrp = nil
+    local shortestDistance = math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        local ok, hrp = isValidAimbotTarget(p)
+        if ok and hrp then
+            local dist = (hrp.Position - myPos).Magnitude
+            if dist < shortestDistance then
+                shortestDistance = dist
+                bestHrp = hrp
+            end
+        end
+    end
+    if bestHrp then
+        lockCameraToPart(cam, bestHrp)
+    end
+end
+
 AimbotBtn = createButton("", "Aimbot")
 AimbotBtn.Name = "AimbotBtn"
 aimbotActive = false
@@ -11069,37 +11120,130 @@ aimbotConnection = nil
 function toggleAimbot(state)
     if state == nil then aimbotActive = not aimbotActive else aimbotActive = state end
     setButtonActive(AimbotBtn, aimbotActive)
+    if aimbotConnection then aimbotConnection:Disconnect() aimbotConnection = nil end
     if aimbotActive then
-        aimbotConnection = RunService.RenderStepped:Connect(function()
-            local char = Player.Character
-            if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-            local myPos = char.HumanoidRootPart.Position
-            local cam = Workspace.CurrentCamera
-            local closestPlayer = nil
-            local shortestDistance = math.huge
-            for _, p in ipairs(game.Players:GetPlayers()) do
-                if p ~= Player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
-                    if p.Team and Player.Team and p.Team == Player.Team then continue end
-                    local pos = p.Character.HumanoidRootPart.Position
-                    local dist = (pos - myPos).Magnitude
-                    if dist < shortestDistance then
-                        shortestDistance = dist
-                        closestPlayer = p
-                    end
-                end
-            end
-            if closestPlayer and closestPlayer.Character and closestPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                local targetPos = closestPlayer.Character.HumanoidRootPart.Position
-                local currentCFrame = cam.CFrame
-                local newCFrame = CFrame.new(currentCFrame.Position, targetPos)
-                cam.CFrame = currentCFrame:Lerp(newCFrame, 0.15)
-            end
-        end)
-    else
-        if aimbotConnection then aimbotConnection:Disconnect() aimbotConnection = nil end
+        aimbotConnection = RunService.RenderStepped:Connect(stepAimbotLock)
     end
 end
 AimbotBtn.MouseButton1Click:Connect(function() toggleAimbot() end)
+
+do
+    local scopeFlags = {"Aiming", "IsAiming", "Scoped", "IsScoped", "Scoping", "ADS", "Zoomed", "IsZoomed", "AimDownSights"}
+    local function hasScopeFlag(obj)
+        if not obj then return false end
+        for _, flagName in ipairs(scopeFlags) do
+            if obj:GetAttribute(flagName) == true then
+                return true
+            end
+            local val = obj:FindFirstChild(flagName)
+            if val and val:IsA("BoolValue") and val.Value then
+                return true
+            end
+        end
+        return false
+    end
+    function isAimbotScopeTriggered()
+        if UserInputService:GetFocusedTextBox() then return false end
+        if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+            return true
+        end
+        local cam = Workspace.CurrentCamera
+        if cam and cam.FieldOfView < 65 then
+            return true
+        end
+        local char = Player.Character
+        local tool = char and char:FindFirstChildOfClass("Tool")
+        return hasScopeFlag(char) or hasScopeFlag(Player) or hasScopeFlag(tool)
+    end
+end
+
+AimbotScopeBtn = createButton("", "Aimbot (Scope)")
+AimbotScopeBtn.Name = "AimbotScopeBtn"
+aimbotScopeActive = false
+aimbotScopeRenderName = "PIXECUTE_AimbotScope"
+aimbotScopeTarget = nil
+function stepAimbotScopeLock()
+    if UserInputService:GetFocusedTextBox() then return end
+    local char = Player.Character
+    local myHrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not myHrp then return end
+    local cam = Workspace.CurrentCamera
+    if not cam then return end
+
+    local scoped = isAimbotScopeTriggered()
+    local myPos = myHrp.Position
+    local closeRange = 50
+
+    local valid, lockedPart = isValidAimbotTarget(aimbotScopeTarget, "Head")
+    if valid and lockedPart then
+        local targetDist = (lockedPart.Position - myPos).Magnitude
+        if scoped or targetDist <= closeRange then
+            lockCameraToPart(cam, lockedPart, 1)
+            return
+        end
+    end
+    aimbotScopeTarget = nil
+
+    if scoped then
+        local viewportSize = cam.ViewportSize
+        local center = Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
+        local scopeRadius = math.min(viewportSize.X, viewportSize.Y) * 0.25
+        local bestTarget = nil
+        local bestPart = nil
+        local bestScreenDist = math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            local ok, targetPart = isValidAimbotTarget(p, "Head")
+            if ok and targetPart then
+                local screenPos, onScreen = cam:WorldToViewportPoint(targetPart.Position)
+                if onScreen and screenPos.Z > 0 then
+                    local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                    if screenDist <= scopeRadius and screenDist < bestScreenDist then
+                        bestScreenDist = screenDist
+                        bestTarget = p
+                        bestPart = targetPart
+                    end
+                end
+            end
+        end
+        if bestTarget and bestPart then
+            aimbotScopeTarget = bestTarget
+            lockCameraToPart(cam, bestPart, 1)
+        end
+    else
+        local bestTarget = nil
+        local bestPart = nil
+        local shortestDist = closeRange
+        for _, p in ipairs(Players:GetPlayers()) do
+            local ok, targetPart = isValidAimbotTarget(p, "Head")
+            if ok and targetPart then
+                local dist = (targetPart.Position - myPos).Magnitude
+                if dist <= shortestDist then
+                    shortestDist = dist
+                    bestTarget = p
+                    bestPart = targetPart
+                end
+            end
+        end
+        if bestTarget and bestPart then
+            aimbotScopeTarget = bestTarget
+            lockCameraToPart(cam, bestPart, 1)
+        end
+    end
+end
+
+function toggleAimbotScope(state)
+    if state == nil then aimbotScopeActive = not aimbotScopeActive else aimbotScopeActive = state end
+    setButtonActive(AimbotScopeBtn, aimbotScopeActive)
+    pcall(function() RunService:UnbindFromRenderStep(aimbotScopeRenderName) end)
+    aimbotScopeTarget = nil
+    if aimbotScopeActive then
+        RunService:BindToRenderStep(aimbotScopeRenderName, Enum.RenderPriority.Camera.Value + 5, function()
+            if not aimbotScopeActive then return end
+            stepAimbotScopeLock()
+        end)
+    end
+end
+AimbotScopeBtn.MouseButton1Click:Connect(function() toggleAimbotScope() end)
 MaxZoomBtn = nil
 maxZoomActive = false
 maxZoomConnection = nil
@@ -33624,7 +33768,7 @@ task.spawn(function()
         UnanchorBtn, BringPartBtn, AntiLagBtn, SpectatorBtn,
         AnimasiBtn, CloneAvatarBtn, EmoteBtn, FlyV2Btn, FlyV3Btn, RealFlyV3Btn, FlyV4Btn, VehicleFlyBtn, ClickTPBtn, FreeCamBtn, TweenTPBtn, ServerHopBtn, SWPBtn, DexBtn, CmdBarBtn,
         BToolsBtn, ShiftLockBtn, JumpPowerBtn, TPToolBtn, ChatLogsBtn,
-        WalkFlingBtn, AntiFlingBtn, FlingAuraBtn, OrbitFlingBtn, HitboxBtn, AutoClickerBtn, AimbotBtn, MaxZoomBtn,
+        WalkFlingBtn, AntiFlingBtn, FlingAuraBtn, OrbitFlingBtn, HitboxBtn, AutoClickerBtn, AimbotBtn, AimbotScopeBtn, MaxZoomBtn,
         ClickYeetBtn, LagServerBtn, TouchFlingBtn, PartInspectorBtn,
         SwimBtn, XRayBtn, RSpyBtn, ExecScriptBtn, LoopSendPartBtn, LoopSendPartV2Btn, LowFrictionBtn
     }
@@ -34638,16 +34782,23 @@ local success, err = pcall(function()
     CmdBarGui.IgnoreGuiInset = true
     CmdBarGui.Parent = CmdBarGuiParent
 
+    local CMD_BAR_CENTER = UDim2.new(0.5, -220, 0.5, -22)
+
     CmdBarFrame = Instance.new("Frame")
     CmdBarFrame.Name = "CmdBarFrame"
     CmdBarFrame.Size = UDim2.new(0, 440, 0, 44)
-    CmdBarFrame.Position = UDim2.new(0.5, -220, 0.5, -22)
+    CmdBarFrame.Position = CMD_BAR_CENTER
     CmdBarFrame.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
     CmdBarFrame.BackgroundTransparency = 0.1
     CmdBarFrame.Visible = false
     CmdBarFrame.ZIndex = 99999
     CmdBarFrame.Active = true
     CmdBarFrame.Parent = CmdBarGui
+    CmdBarFrame:GetPropertyChangedSignal("Position"):Connect(function()
+        if CmdBarFrame.Position ~= CMD_BAR_CENTER then
+            CmdBarFrame.Position = CMD_BAR_CENTER
+        end
+    end)
     CmdBarFrame:GetPropertyChangedSignal("Visible"):Connect(function()
         if typeof(updateExternalCursorVisibility) == "function" then
             pcall(updateExternalCursorVisibility)
@@ -34663,13 +34814,6 @@ local success, err = pcall(function()
     cmdStroke.Thickness = 1.5
     cmdStroke.Transparency = 0
     cmdStroke.Parent = CmdBarFrame
-
-    local dragHandle = Instance.new("Frame")
-    dragHandle.Name = "DragHandle"
-    dragHandle.Size = UDim2.new(1, 0, 1, 0)
-    dragHandle.BackgroundTransparency = 1
-    dragHandle.ZIndex = 99999
-    dragHandle.Parent = CmdBarFrame
 
     CmdBarInput = Instance.new("TextBox")
     CmdBarInput.Name = "CmdBarInput"
@@ -34740,36 +34884,6 @@ local success, err = pcall(function()
     closeStroke.Color = Color3.fromRGB(255, 255, 255)
     closeStroke.Thickness = 1.5
 
-    do
-        local dragging = false
-        local dragStart, startPos
-
-        dragHandle.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-                dragging = true
-                dragStart = input.Position
-                startPos = CmdBarFrame.Position
-                input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End then
-                        dragging = false
-                    end
-                end)
-            end
-        end)
-
-        UserInputService.InputChanged:Connect(function(input)
-            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch) then
-                local delta = input.Position - dragStart
-                CmdBarFrame.Position = UDim2.new(
-                    startPos.X.Scale, startPos.X.Offset + delta.X,
-                    startPos.Y.Scale, startPos.Y.Offset + delta.Y
-                )
-            end
-        end)
-    end
-
     CmdBarInput:GetPropertyChangedSignal("Text"):Connect(function()
         if CmdBarInput.Text == "'" or CmdBarInput.Text == ";" then
             CmdBarInput.Text = ""
@@ -34777,23 +34891,19 @@ local success, err = pcall(function()
     end)
 
     local function hideCmdBar()
-        TweenService:Create(CmdBarFrame, TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-            Position = UDim2.new(CmdBarFrame.Position.X.Scale, CmdBarFrame.Position.X.Offset,
-                                  CmdBarFrame.Position.Y.Scale, CmdBarFrame.Position.Y.Offset - 40)
-        }):Play()
-        task.delay(0.18, function()
-            CmdBarFrame.Visible = false
-            CmdBarInput.Text = ""
-        end)
+        CmdBarFrame.Visible = false
+        CmdBarFrame.Position = CMD_BAR_CENTER
+        CmdBarInput.Text = ""
     end
 
     closeBarBtn.MouseButton1Click:Connect(hideCmdBar)
 
     function showCmdBar()
-            if not CmdBarFrame or not CmdBarInput then return end
-            executingFromCmdBar = true
-            CmdBarFrame.Visible = true
-            CmdBarInput.Text = ""
+        if not CmdBarFrame or not CmdBarInput then return end
+        executingFromCmdBar = true
+        CmdBarFrame.Position = CMD_BAR_CENTER
+        CmdBarFrame.Visible = true
+        CmdBarInput.Text = ""
         CmdBarInput:CaptureFocus()
     end
     executingFromCmdBar = false
