@@ -1769,7 +1769,7 @@ do
             { titleEN = "ESP & ESP Team", titleID = "ESP & ESP Team", descEN = "Wallhack that highlights all players (or team only) displaying their names, health, and distance.", descID = "Fitur wallhack (tembus dinding) yang nampilin nama, darah, dan jarak pemain lain/tim." },
             { titleEN = "Hitbox Expander", titleID = "Hitbox", descEN = "Expands the hitbox (HumanoidRootPart) of all other players making it extremely easy to hit them.", descID = "Membesarkan ukuran hitbox (badan) pemain lain, bikin serangan/tembakan lu pasti kena walau meleset dikit." },
             { titleEN = "Aimbot (Silent Aim)", titleID = "Aimbot", descEN = "Automatically locks your camera to the closest player. Best used for shooting games.", descID = "Otomatis ngunci arah kamera lu ke pemain terdekat. Sangat cocok buat main game tembak-tembakan FPS." },
-            { titleEN = "Aimbot (Scope)", titleID = "Aimbot (Scope)", descEN = "Auto-locks onto head within 50 studs without scoping, and at longer range locks onto the head inside your scope when holding Right Click (RMB) or scoping.", descID = "Otomatis ngunci kepala lawan dalam jarak 50 studs tanpa scope, dan untuk jarak jauh mengunci kepala di dalam scope saat tekan Klik Kanan atau sedang scope." },
+            { titleEN = "Aimbot (Scope)", titleID = "Aimbot (Scope)", descEN = "Auto-locks onto head within 50 studs without scoping, teleports behind enemies within 100-150 studs to finish them, and locks onto the head inside your scope when holding RMB or scoping.", descID = "Otomatis ngunci kepala lawan dalam jarak 50 studs tanpa scope, teleport ke musuh dalam jarak 100-150 studs untuk langsung membunuh, dan mengunci kepala di dalam scope saat tekan Klik Kanan atau sedang scope." },
             { titleEN = "Part Scanner", titleID = "Part Scanner", descEN = "Scans all parts in the map and allows you to Unanchor, Yeet, or Bring them.", descID = "Mendeteksi semua objek/part di map, lalu ngasih lu opsi buat Unanchor, Yeet (buang ke void), atau Bring (tarik ke lu)." },
             { titleEN = "Bring Part & Unanchor", titleID = "Tarik Objek & Lepas Kunci", descEN = "Pulls all unanchored parts towards you like a blackhole. Turn on Unanchor to detach buildings.", descID = "Naruh lubang hitam di karakter lu buat narik semua part. Gunakan Unanchor untuk ngelepas bangunan yang menempel." },
             { titleEN = "BTools", titleID = "BTools", descEN = "Gives you creator building tools to delete unanchored parts from the map.", descID = "Ngasi lu item alat bangun (Hammer) biar lu bisa ngapus objek/bangunan orang lain di map." },
@@ -6517,6 +6517,7 @@ CloseBtn.MouseButton1Click:Connect(function()
         if hitboxActive then pcall(toggleHitbox, false) end
         if aimbotEnabled or aimbotActive then pcall(toggleAimbot, false) end
         if aimbotScopeActive then pcall(toggleAimbotScope, false) end
+        if botEspActive then pcall(toggleBotESP, false) end
         if autoClickerActive then pcall(toggleAutoClicker, false) end
         if maxZoomActive then pcall(toggleMaxZoom, false) end
         if mainCrosshairActive then pcall(toggleMainCrosshair, false) end
@@ -6902,6 +6903,170 @@ PartESPBtn.MouseButton1Click:Connect(function()
     togglePartESP()
 end)
 
+function isBotDead(botModel, hum)
+    if not botModel or not hum then return true end
+    local state = hum:GetState()
+    if hum.Health <= 0 or state == Enum.HumanoidStateType.Dead or state == Enum.HumanoidStateType.Physics or hum.PlatformStand then
+        return true
+    end
+    if botModel:GetAttribute("Dead") == true or botModel:GetAttribute("IsDead") == true or botModel:GetAttribute("Alive") == false or botModel:GetAttribute("IsAlive") == false then
+        return true
+    end
+    local head = botModel:FindFirstChild("Head")
+    if not head or (head:IsA("BasePart") and head.Transparency >= 0.9) then
+        return true
+    end
+    local neck = head:FindFirstChild("Neck") or (botModel:FindFirstChild("Torso") and botModel.Torso:FindFirstChild("Neck"))
+    if neck and neck:IsA("Motor6D") and not neck.Enabled then
+        return true
+    end
+    return false
+end
+
+function isBotTeammate(botModel)
+    if not botModel then return false end
+    local myTeam = Player.Team
+    local myTeamName = myTeam and myTeam.Name or Player:GetAttribute("Team") or Player:GetAttribute("Faction")
+    local myTeamColor = Player.TeamColor and Player.TeamColor.Name or Player:GetAttribute("TeamColor")
+
+    for _, attr in ipairs({"Team", "TeamName", "Faction", "Side"}) do
+        local v = botModel:GetAttribute(attr)
+        if v ~= nil and myTeamName ~= nil and tostring(v) == tostring(myTeamName) then
+            return true
+        end
+    end
+    local tcAttr = botModel:GetAttribute("TeamColor")
+    if tcAttr ~= nil and myTeamColor ~= nil and tostring(tcAttr) == tostring(myTeamColor) then
+        return true
+    end
+
+    for _, valName in ipairs({"Team", "TeamName", "Faction", "TeamColor"}) do
+        local valObj = botModel:FindFirstChild(valName)
+        if valObj then
+            if valObj:IsA("ObjectValue") and valObj.Value and myTeam and valObj.Value == myTeam then
+                return true
+            elseif valObj:IsA("BrickColorValue") and myTeamColor and valObj.Value.Name == tostring(myTeamColor) then
+                return true
+            elseif valObj:IsA("StringValue") and myTeamName and valObj.Value == tostring(myTeamName) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+botEspActive = false
+botEspConns = {}
+botEspTags = {}
+
+function clearBotESP()
+    for _, conn in ipairs(botEspConns) do
+        pcall(function() conn:Disconnect() end)
+    end
+    botEspConns = {}
+    for _, tag in ipairs(botEspTags) do
+        if tag and tag.Parent then
+            pcall(function() tag:Destroy() end)
+        end
+    end
+    botEspTags = {}
+end
+
+function applyBotESPToModel(botModel)
+    if not botEspActive or not botModel or not botModel:IsA("Model") then return end
+    local hum = botModel:FindFirstChildOfClass("Humanoid")
+    local root = botModel:FindFirstChild("HumanoidRootPart") or botModel:FindFirstChild("Head") or botModel.PrimaryPart
+    if not hum or not root or isBotDead(botModel, hum) then return end
+    if botModel:FindFirstChild("PIXECUTE_BotESP_HL") then return end
+
+    local isTeam = isBotTeammate(botModel)
+    local color = isTeam and Color3.fromRGB(50, 255, 100) or Color3.fromRGB(255, 50, 50)
+
+    local hl = Instance.new("Highlight")
+    hl.Name = "PIXECUTE_BotESP_HL"
+    hl.Adornee = botModel
+    hl.FillColor = color
+    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+    hl.FillTransparency = 0.55
+    hl.OutlineTransparency = 0.1
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Parent = botModel
+    table.insert(botEspTags, hl)
+
+    local bb = Instance.new("BillboardGui")
+    bb.Name = "PIXECUTE_BotESP_BB"
+    bb.Adornee = botModel:FindFirstChild("Head") or root
+    bb.Size = UDim2.new(0, 140, 0, 32)
+    bb.StudsOffset = Vector3.new(0, 2.6, 0)
+    bb.AlwaysOnTop = true
+    bb.Parent = botModel
+
+    local lbl = Instance.new("TextLabel", bb)
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11
+    lbl.TextStrokeTransparency = 0.3
+    lbl.TextColor3 = color
+    local prefix = isTeam and "[TEAM BOT] " or "[BOT] "
+    local function updateBotLabel()
+        if not lbl or not lbl.Parent then return end
+        local hp = math.max(0, math.floor(hum.Health))
+        lbl.Text = prefix .. botModel.Name .. " | HP: " .. tostring(hp)
+    end
+    updateBotLabel()
+    table.insert(botEspTags, bb)
+
+    local function removeThisBotEsp()
+        if hl and hl.Parent then pcall(function() hl:Destroy() end) end
+        if bb and bb.Parent then pcall(function() bb:Destroy() end) end
+    end
+
+    table.insert(botEspConns, hum.HealthChanged:Connect(function(newHp)
+        if newHp <= 0 then
+            removeThisBotEsp()
+        else
+            updateBotLabel()
+        end
+    end))
+    table.insert(botEspConns, hum.Died:Connect(removeThisBotEsp))
+end
+
+function toggleBotESP(state)
+    if state == nil then botEspActive = not botEspActive else botEspActive = state end
+    clearBotESP()
+    if not botEspActive then return end
+
+    local botFolder = Workspace:FindFirstChild("BotRigs")
+    if not botFolder then return end
+
+    for _, child in ipairs(botFolder:GetChildren()) do
+        applyBotESPToModel(child)
+    end
+    table.insert(botEspConns, botFolder.ChildAdded:Connect(function(child)
+        task.wait(0.2)
+        applyBotESPToModel(child)
+    end))
+    task.spawn(function()
+        while botEspActive and botFolder and botFolder.Parent do
+            for _, bot in ipairs(botFolder:GetChildren()) do
+                if bot:IsA("Model") then
+                    local h = bot:FindFirstChildOfClass("Humanoid")
+                    if isBotDead(bot, h) then
+                        local hl = bot:FindFirstChild("PIXECUTE_BotESP_HL")
+                        local bb = bot:FindFirstChild("PIXECUTE_BotESP_BB")
+                        if hl then pcall(function() hl:Destroy() end) end
+                        if bb then pcall(function() bb:Destroy() end) end
+                    elseif not bot:FindFirstChild("PIXECUTE_BotESP_HL") then
+                        applyBotESPToModel(bot)
+                    end
+                end
+            end
+            task.wait(0.25)
+        end
+    end)
+end
+
 ESPBtn = createButton("", "ESP")
 ESPTeamBtn = createButton("", "ESP Team")
 ESPNamesEnabled = true
@@ -7051,6 +7216,7 @@ function toggleESP(state)
             MiniEspBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
         end
         startESP()
+        toggleBotESP(true)
     else
         setButtonActive(ESPBtn, false)
         if MiniEspBtn then
@@ -7058,6 +7224,7 @@ function toggleESP(state)
             MiniEspBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
         end
         stopESP()
+        toggleBotESP(false)
     end
 end
 function toggleESPTeam(state)
@@ -11068,14 +11235,40 @@ function toggleAutoClicker(state)
 end
 AutoClickerBtn.MouseButton1Click:Connect(function() toggleAutoClicker() end)
 function isValidAimbotTarget(p, targetPartName)
-    if not p or p == Player or p.Parent ~= Players then return false, nil end
-    local char = p.Character
+    if not p then return false, nil end
+    local char = nil
+    if typeof(p) == "Instance" and p:IsA("Player") then
+        if p == Player or p.Parent ~= Players then return false, nil end
+        if p.Team and Player.Team and p.Team == Player.Team then return false, nil end
+        char = p.Character
+    elseif typeof(p) == "Instance" and p:IsA("Model") then
+        local botFolder = Workspace:FindFirstChild("BotRigs")
+        if not botFolder or p.Parent ~= botFolder then return false, nil end
+        if isBotTeammate(p) then return false, nil end
+        char = p
+    else
+        return false, nil
+    end
     if not char then return false, nil end
     local part = (targetPartName and char:FindFirstChild(targetPartName)) or char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChild("Humanoid")
-    if not part or not hum or hum.Health <= 0 then return false, nil end
-    if p.Team and Player.Team and p.Team == Player.Team then return false, nil end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not part or not hum or hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then return false, nil end
+    if typeof(p) == "Instance" and p:IsA("Model") and isBotDead(char, hum) then return false, nil end
+    if char:GetAttribute("Dead") == true or char:GetAttribute("IsDead") == true then return false, nil end
+    local deadVal = char:FindFirstChild("Dead")
+    if deadVal and deadVal:IsA("BoolValue") and deadVal.Value then return false, nil end
     return true, part
+end
+
+function getAllAimbotTargets()
+    local targets = Players:GetPlayers()
+    local botFolder = Workspace:FindFirstChild("BotRigs")
+    if botFolder then
+        for _, bot in ipairs(botFolder:GetChildren()) do
+            table.insert(targets, bot)
+        end
+    end
+    return targets
 end
 
 function lockCameraToPart(cam, targetPart, smoothness)
@@ -11162,28 +11355,389 @@ AimbotScopeBtn.Name = "AimbotScopeBtn"
 aimbotScopeActive = false
 aimbotScopeRenderName = "PIXECUTE_AimbotScope"
 aimbotScopeTarget = nil
+aimbotScopeLastTp = 0
+aimbotScopeForceTpTarget = nil
+aimbotScopeForceTpUntil = 0
+aimbotScopeCloseLockEnabled = false
+aimbotScopeCloseRange = 50
+aimbotScopeAutoTpEnabled = false
+aimbotScopeTpRange = 150
+aimbotScopeTpDuration = 1.0
+AimbotScopeHud = nil
+
+do
+    local closeBtnRef, tpBtnRef = nil, nil
+
+    local function setMiniToggleStyle(btn, label, active)
+        if not btn then return end
+        btn.Text = label .. (active and ": ON" or ": OFF")
+        btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(255, 50, 50)
+    end
+
+    local function createMiniHudSlider(parent, yPos, titleText, minVal, maxVal, defaultVal, onChanged, decimals)
+        local currentVal = defaultVal
+        local frame = Instance.new("Frame", parent)
+        frame.Size = UDim2.new(1, -16, 0, 34)
+        frame.Position = UDim2.new(0, 8, 0, yPos)
+        frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 5)
+
+        local lbl = Instance.new("TextLabel", frame)
+        lbl.Size = UDim2.new(1, -48, 0, 14)
+        lbl.Position = UDim2.new(0, 6, 0, 2)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = titleText
+        lbl.TextColor3 = Color3.fromRGB(210, 210, 210)
+        lbl.Font = Enum.Font.Gotham
+        lbl.TextSize = 9
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+        local valBox = Instance.new("TextBox", frame)
+        valBox.Size = UDim2.new(0, 38, 0, 14)
+        valBox.Position = UDim2.new(1, -42, 0, 2)
+        valBox.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+        valBox.Text = tostring(defaultVal)
+        valBox.TextColor3 = Color3.fromRGB(255, 50, 50)
+        valBox.Font = Enum.Font.GothamBold
+        valBox.TextSize = 9
+        valBox.ClearTextOnFocus = false
+        Instance.new("UICorner", valBox).CornerRadius = UDim.new(0, 4)
+
+        local bg = Instance.new("Frame", frame)
+        bg.Size = UDim2.new(1, -12, 0, 5)
+        bg.Position = UDim2.new(0, 6, 0, 22)
+        bg.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+        bg.BorderSizePixel = 0
+        Instance.new("UICorner", bg).CornerRadius = UDim.new(1, 0)
+
+        local initRel = (defaultVal - minVal) / (maxVal - minVal)
+        local fill = Instance.new("Frame", bg)
+        fill.Size = UDim2.new(initRel, 0, 1, 0)
+        fill.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+        fill.BorderSizePixel = 0
+        Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+        local hitBtn = Instance.new("TextButton", bg)
+        hitBtn.Size = UDim2.new(1, 0, 1, 12)
+        hitBtn.Position = UDim2.new(0, 0, 0, -6)
+        hitBtn.BackgroundTransparency = 1
+        hitBtn.Text = ""
+
+        local function applyVal(v)
+            local clamped = math.clamp(v, minVal, maxVal)
+            if decimals then
+                local mult = 10 ^ decimals
+                currentVal = math.floor(clamped * mult + 0.5) / mult
+            else
+                currentVal = math.floor(clamped + 0.5)
+            end
+            valBox.Text = tostring(currentVal)
+            fill.Size = UDim2.new((currentVal - minVal) / (maxVal - minVal), 0, 1, 0)
+            onChanged(currentVal)
+        end
+
+        local sliding = false
+        local function updateInput(input)
+            local w = bg.AbsoluteSize.X
+            if w <= 0 then return end
+            local rel = math.clamp((input.Position.X - bg.AbsolutePosition.X) / w, 0, 1)
+            applyVal(minVal + (maxVal - minVal) * rel)
+        end
+
+        hitBtn.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                sliding = true
+                updateInput(input)
+            end
+        end)
+        local dragConn = UserInputService.InputChanged:Connect(function(input)
+            if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                updateInput(input)
+            end
+        end)
+        local endConn = UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                sliding = false
+            end
+        end)
+        frame.Destroying:Connect(function()
+            if dragConn then dragConn:Disconnect() end
+            if endConn then endConn:Disconnect() end
+        end)
+
+        valBox.FocusLost:Connect(function()
+            local num = tonumber(valBox.Text)
+            if num then
+                applyVal(num)
+            else
+                valBox.Text = tostring(currentVal)
+            end
+        end)
+    end
+
+    function ensureAimbotScopeHud()
+        if AimbotScopeHud and AimbotScopeHud.Parent then return AimbotScopeHud end
+        local parentGui = ScreenGui or PlayerGui
+        local hud = Instance.new("Frame")
+        hud.Name = "AimbotScopeHud"
+        hud.Size = UDim2.new(0, 220, 0, 204)
+        hud.Position = UDim2.new(1, -240, 0.5, -102)
+        hud.BackgroundColor3 = Color3.fromRGB(5, 5, 5)
+        hud.BackgroundTransparency = 0.1
+        hud.BorderSizePixel = 0
+        hud.Active = true
+        hud.Visible = false
+        hud.Parent = parentGui
+        Instance.new("UICorner", hud).CornerRadius = UDim.new(0, 10)
+        local stroke = Instance.new("UIStroke", hud)
+        stroke.Color = Color3.fromRGB(255, 255, 255)
+        stroke.Thickness = 1.5
+
+        local header = Instance.new("Frame", hud)
+        header.Size = UDim2.new(1, 0, 0, 24)
+        header.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+        header.BorderSizePixel = 0
+        Instance.new("UICorner", header).CornerRadius = UDim.new(0, 10)
+        makeSmoothDraggable(hud, header)
+
+        local title = Instance.new("TextLabel", header)
+        title.Size = UDim2.new(1, -36, 1, 0)
+        title.Position = UDim2.new(0, 8, 0, 0)
+        title.BackgroundTransparency = 1
+        title.Text = "Aimbot Scope"
+        title.TextColor3 = Color3.fromRGB(255, 255, 255)
+        title.Font = Enum.Font.GothamBold
+        title.TextSize = 11
+        title.TextXAlignment = Enum.TextXAlignment.Left
+
+        local minBtn = Instance.new("TextButton", header)
+        minBtn.Name = "MinBtn"
+        minBtn.Size = UDim2.new(0, 18, 0, 18)
+        minBtn.Position = UDim2.new(1, -22, 0.5, -9)
+        minBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+        minBtn.Text = "-"
+        minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        minBtn.Font = Enum.Font.GothamBold
+        minBtn.TextSize = 12
+        Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 5)
+
+        local hudBody = Instance.new("Frame", hud)
+        hudBody.Name = "Body"
+        hudBody.Size = UDim2.new(1, 0, 1, -24)
+        hudBody.Position = UDim2.new(0, 0, 0, 24)
+        hudBody.BackgroundTransparency = 1
+
+        local isHudMin = false
+        minBtn.MouseButton1Click:Connect(function()
+            isHudMin = not isHudMin
+            if isHudMin then
+                minBtn.Text = "+"
+                hudBody.Visible = false
+                TweenService:Create(hud, TweenInfo.new(0.2), {Size = UDim2.new(0, 220, 0, 24)}):Play()
+            else
+                minBtn.Text = "-"
+                hudBody.Visible = true
+                TweenService:Create(hud, TweenInfo.new(0.2), {Size = UDim2.new(0, 220, 0, 204)}):Play()
+            end
+        end)
+
+        local closeBtn = Instance.new("TextButton", hudBody)
+        closeBtn.Size = UDim2.new(1, -16, 0, 24)
+        closeBtn.Position = UDim2.new(0, 8, 0, 6)
+        closeBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+        closeBtn.Font = Enum.Font.GothamBold
+        closeBtn.TextSize = 10
+        Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+        setMiniToggleStyle(closeBtn, "Close Lock", aimbotScopeCloseLockEnabled)
+        closeBtn.MouseButton1Click:Connect(function()
+            aimbotScopeCloseLockEnabled = not aimbotScopeCloseLockEnabled
+            setMiniToggleStyle(closeBtn, "Close Lock", aimbotScopeCloseLockEnabled)
+        end)
+        closeBtnRef = closeBtn
+
+        createMiniHudSlider(hudBody, 34, "Lock Range (studs)", 10, 150, aimbotScopeCloseRange, function(v)
+            aimbotScopeCloseRange = v
+        end)
+
+        local tpBtn = Instance.new("TextButton", hudBody)
+        tpBtn.Size = UDim2.new(1, -16, 0, 24)
+        tpBtn.Position = UDim2.new(0, 8, 0, 74)
+        tpBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+        tpBtn.Font = Enum.Font.GothamBold
+        tpBtn.TextSize = 10
+        Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 6)
+        setMiniToggleStyle(tpBtn, "Auto TP", aimbotScopeAutoTpEnabled)
+        tpBtn.MouseButton1Click:Connect(function()
+            aimbotScopeAutoTpEnabled = not aimbotScopeAutoTpEnabled
+            setMiniToggleStyle(tpBtn, "Auto TP", aimbotScopeAutoTpEnabled)
+        end)
+        tpBtnRef = tpBtn
+
+        createMiniHudSlider(hudBody, 102, "TP Range (studs)", 20, 300, aimbotScopeTpRange, function(v)
+            aimbotScopeTpRange = v
+        end)
+
+        createMiniHudSlider(hudBody, 140, "TP Time (detik)", 0.5, 5, aimbotScopeTpDuration, function(v)
+            aimbotScopeTpDuration = v
+        end, 1)
+
+        AimbotScopeHud = hud
+        return hud
+    end
+
+    function resetAimbotScopeHud()
+        aimbotScopeCloseLockEnabled = false
+        aimbotScopeAutoTpEnabled = false
+        setMiniToggleStyle(closeBtnRef, "Close Lock", false)
+        setMiniToggleStyle(tpBtnRef, "Auto TP", false)
+        if AimbotScopeHud then
+            AimbotScopeHud.Visible = false
+        end
+    end
+end
+
+function teleportBehindTarget(myHrp, targetChar)
+    if not myHrp or not targetChar then return false end
+    local targetHrp = targetChar:FindFirstChild("HumanoidRootPart")
+    if not targetHrp then return false end
+
+    local targetPos = targetHrp.Position
+    local desiredPos = (targetHrp.CFrame * CFrame.new(0, 0, 3.5)).Position
+    local offset = desiredPos - targetPos
+
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    local filterList = {targetChar}
+    if Player.Character then
+        table.insert(filterList, Player.Character)
+    end
+    rayParams.FilterDescendantsInstances = filterList
+
+    local hit = Workspace:Raycast(targetPos, offset, rayParams)
+    local finalPos = desiredPos
+    if hit then
+        local safeDist = math.max((hit.Position - targetPos).Magnitude - 1.5, 0)
+        if safeDist >= 1.5 and offset.Magnitude > 0 then
+            finalPos = targetPos + offset.Unit * safeDist
+        else
+            finalPos = targetPos + Vector3.new(0, 3, 0)
+        end
+    end
+
+    myHrp.AssemblyLinearVelocity = Vector3.zero
+    myHrp.AssemblyAngularVelocity = Vector3.zero
+    myHrp.CFrame = CFrame.new(finalPos, targetPos)
+    return true
+end
+
+function isTargetInVehicleOrAir(targetObj)
+    if not targetObj then return false end
+    local char = (typeof(targetObj) == "Instance" and targetObj:IsA("Player")) and targetObj.Character or targetObj
+    if not char or not char:IsA("Model") then return false end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hum or not hrp then return false end
+    if hum.Sit or hum.SeatPart ~= nil then
+        return true
+    end
+    if hum.FloorMaterial == Enum.Material.Air then
+        local rayParams = RaycastParams.new()
+        rayParams.FilterType = Enum.RaycastFilterType.Exclude
+        local filterList = {char}
+        if Player.Character then table.insert(filterList, Player.Character) end
+        rayParams.FilterDescendantsInstances = filterList
+        local groundHit = Workspace:Raycast(hrp.Position, Vector3.new(0, -18, 0), rayParams)
+        if not groundHit then
+            return true
+        end
+    end
+    return false
+end
+
 function stepAimbotScopeLock()
     if UserInputService:GetFocusedTextBox() then return end
     local char = Player.Character
     local myHrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not myHrp then return end
+    local myHum = char and char:FindFirstChildOfClass("Humanoid")
+    if not myHrp or not myHum or myHum.Health <= 0 then return end
     local cam = Workspace.CurrentCamera
     if not cam then return end
 
     local scoped = isAimbotScopeTriggered()
     local myPos = myHrp.Position
-    local closeRange = 50
+    local now = os.clock()
+
+    -- 0) Jika sedang dalam mode tele paksa 1 detik ke target Auto TP
+    if aimbotScopeAutoTpEnabled and aimbotScopeForceTpTarget and now < (aimbotScopeForceTpUntil or 0) then
+        local validForce, forcePart = isValidAimbotTarget(aimbotScopeForceTpTarget, "Head")
+        local forceChar = validForce and (aimbotScopeForceTpTarget:IsA("Player") and aimbotScopeForceTpTarget.Character or aimbotScopeForceTpTarget)
+        if validForce and forcePart and forceChar and not isTargetInVehicleOrAir(aimbotScopeForceTpTarget) then
+            if myHum.Sit then myHum.Sit = false end
+            if teleportBehindTarget(myHrp, forceChar) then
+                aimbotScopeTarget = aimbotScopeForceTpTarget
+                lockCameraToPart(cam, forcePart, 1)
+                return
+            end
+        end
+    end
+    aimbotScopeForceTpTarget = nil
 
     local valid, lockedPart = isValidAimbotTarget(aimbotScopeTarget, "Head")
     if valid and lockedPart then
         local targetDist = (lockedPart.Position - myPos).Magnitude
-        if scoped or targetDist <= closeRange then
+        if scoped or (aimbotScopeCloseLockEnabled and targetDist <= aimbotScopeCloseRange) then
             lockCameraToPart(cam, lockedPart, 1)
             return
         end
     end
     aimbotScopeTarget = nil
 
+    -- 1) Jika Close Lock aktif: kunci kepala lawan dalam jarak aimbotScopeCloseRange tanpa scope
+    local closeTarget, closePart, closeDist = nil, nil, aimbotScopeCloseRange
+    local minTpDist = math.max(10, aimbotScopeCloseLockEnabled and aimbotScopeCloseRange or 10)
+    local tpTarget, tpPart, tpDist = nil, nil, aimbotScopeTpRange
+    local allTargets = getAllAimbotTargets()
+    if aimbotScopeCloseLockEnabled or aimbotScopeAutoTpEnabled then
+        for _, p in ipairs(allTargets) do
+            local ok, targetPart = isValidAimbotTarget(p, "Head")
+            if ok and targetPart then
+                local dist = (targetPart.Position - myPos).Magnitude
+                if aimbotScopeCloseLockEnabled and dist <= closeDist then
+                    closeDist = dist
+                    closeTarget = p
+                    closePart = targetPart
+                elseif aimbotScopeAutoTpEnabled and dist > minTpDist and dist <= tpDist and not isTargetInVehicleOrAir(p) then
+                    tpDist = dist
+                    tpTarget = p
+                    tpPart = targetPart
+                end
+            end
+        end
+    end
+
+    if closeTarget and closePart then
+        aimbotScopeTarget = closeTarget
+        lockCameraToPart(cam, closePart, 1)
+        return
+    end
+
+    -- 2) Jika Auto TP aktif: tele paksa terus ke musuh selama 1 detik
+    if aimbotScopeAutoTpEnabled and tpTarget and tpPart then
+        local tpChar = tpTarget:IsA("Player") and tpTarget.Character or tpTarget
+        if tpChar and (now - (aimbotScopeLastTp or 0)) >= 0.35 then
+            if myHum.Sit then myHum.Sit = false end
+            if teleportBehindTarget(myHrp, tpChar) then
+                aimbotScopeLastTp = now
+                aimbotScopeForceTpTarget = tpTarget
+                aimbotScopeForceTpUntil = now + (aimbotScopeTpDuration or 1.0)
+                aimbotScopeTarget = tpTarget
+                lockCameraToPart(cam, tpPart, 1)
+                return
+            end
+        end
+    end
+
+    -- 3) Jika sedang scope/klik kanan, kunci kepala yang ada di dalam scope
     if scoped then
         local viewportSize = cam.ViewportSize
         local center = Vector2.new(viewportSize.X * 0.5, viewportSize.Y * 0.5)
@@ -11191,7 +11745,7 @@ function stepAimbotScopeLock()
         local bestTarget = nil
         local bestPart = nil
         local bestScreenDist = math.huge
-        for _, p in ipairs(Players:GetPlayers()) do
+        for _, p in ipairs(allTargets) do
             local ok, targetPart = isValidAimbotTarget(p, "Head")
             if ok and targetPart then
                 local screenPos, onScreen = cam:WorldToViewportPoint(targetPart.Position)
@@ -11209,25 +11763,6 @@ function stepAimbotScopeLock()
             aimbotScopeTarget = bestTarget
             lockCameraToPart(cam, bestPart, 1)
         end
-    else
-        local bestTarget = nil
-        local bestPart = nil
-        local shortestDist = closeRange
-        for _, p in ipairs(Players:GetPlayers()) do
-            local ok, targetPart = isValidAimbotTarget(p, "Head")
-            if ok and targetPart then
-                local dist = (targetPart.Position - myPos).Magnitude
-                if dist <= shortestDist then
-                    shortestDist = dist
-                    bestTarget = p
-                    bestPart = targetPart
-                end
-            end
-        end
-        if bestTarget and bestPart then
-            aimbotScopeTarget = bestTarget
-            lockCameraToPart(cam, bestPart, 1)
-        end
     end
 end
 
@@ -11237,10 +11772,16 @@ function toggleAimbotScope(state)
     pcall(function() RunService:UnbindFromRenderStep(aimbotScopeRenderName) end)
     aimbotScopeTarget = nil
     if aimbotScopeActive then
+        local hud = ensureAimbotScopeHud()
+        if hud then hud.Visible = true end
         RunService:BindToRenderStep(aimbotScopeRenderName, Enum.RenderPriority.Camera.Value + 5, function()
             if not aimbotScopeActive then return end
             stepAimbotScopeLock()
         end)
+    else
+        if typeof(resetAimbotScopeHud) == "function" then
+            resetAimbotScopeHud()
+        end
     end
 end
 AimbotScopeBtn.MouseButton1Click:Connect(function() toggleAimbotScope() end)
