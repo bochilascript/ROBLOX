@@ -3172,7 +3172,7 @@ local function createObjectESP(tag, obj, displayName, color, showPercent)
     if attachPart then
         local bb = Instance.new("BillboardGui", holder)
         bb.Adornee = attachPart
-        bb.Size = UDim2.new(0, 100, 0, 50)
+        bb.Size = UDim2.new(0, 90, 0, 36)
         bb.StudsOffset = Vector3.new(0, 3, 0)
         bb.AlwaysOnTop = true
         bb.MaxDistance = math.huge
@@ -3181,7 +3181,7 @@ local function createObjectESP(tag, obj, displayName, color, showPercent)
         txt.Size = UDim2.new(1, 0, 1, 0)
         txt.BackgroundTransparency = 1
         txt.Font = Enum.Font.GothamBold
-        txt.TextSize = 14
+        txt.TextSize = 10
         txt.TextColor3 = color
         txt.TextStrokeTransparency = 0.2
         txt.TextYAlignment = Enum.TextYAlignment.Center
@@ -3365,7 +3365,7 @@ local function refreshObjectESP()
                 if not ESPConfig.ShowClosestHookOnly then
                     createObjectESP("HookESP", obj, "Hook", ESPColors.Hook, false)
                 end
-            elseif (name == "Pallet" or name == "Palletwrong") and ESPConfig.PalletESP then
+            elseif (name == "Pallet" or name == "Palletwrong" or (obj.Parent and obj.Parent.Name == "Pallets")) and ESPConfig.PalletESP then
                 createObjectESP("PalletESP", obj, "Pallet", ESPColors.Pallet, false)
             elseif (name == "Window" or name == "Vault") and ESPConfig.WindowESP then
                 createObjectESP("WindowESP", obj, "Window", ESPColors.Window, false)
@@ -3626,7 +3626,7 @@ local function MakeTextBox(text, defaultVal, callback)
             if num then
                 if callback then callback(num) end
             else
-                box.Text = tostring(getgenv().SpeedBoostMultiplier or 0.05)
+                box.Text = tostring(getgenv().SpeedBoostMultiplier or 0.01)
             end
         else
             if callback then callback(box.Text) end
@@ -3711,7 +3711,7 @@ MakeToggle("VDSpeedBoost", "Speed Boost (Violence)", function(val)
     end
 end)
 
-MakeTextBox("Speed Boost Value (Studs)", getgenv().SpeedBoostMultiplier or 0.05, function(val)
+MakeTextBox("Speed Boost Value (Studs)", getgenv().SpeedBoostMultiplier or 0.01, function(val)
     getgenv().SpeedBoostMultiplier = val
 end)
 
@@ -3762,13 +3762,13 @@ MakeToggle("AntiFall", "Anti Fall", function(val)
 end)
 
 getgenv().PerfectLandingActive = getgenv().PerfectLandingActive or false
-getgenv().PerfectLandingSpeed = getgenv().PerfectLandingSpeed or 0.3
+getgenv().PerfectLandingSpeed = getgenv().PerfectLandingSpeed or 0.01
 getgenv().PerfectLandingDuration = getgenv().PerfectLandingDuration or 3
 
 MakeToggle("PerfectLanding", "Perfect Landing", function(val)
     getgenv().PerfectLandingActive = val
 end)
-MakeSlider("Perfect Speed", 0, 1.0, 0.3, function(val)
+MakeSlider("Perfect Speed", 0, 1.0, 0.01, function(val)
     getgenv().PerfectLandingSpeed = val
 end, 2)
 MakeSlider("Perfect Duration", 1, 10, 3, function(val)
@@ -3776,13 +3776,13 @@ MakeSlider("Perfect Duration", 1, 10, 3, function(val)
 end)
 
 getgenv().VaultLandingActive = getgenv().VaultLandingActive or false
-getgenv().VaultLandingSpeed = getgenv().VaultLandingSpeed or 0.2
+getgenv().VaultLandingSpeed = getgenv().VaultLandingSpeed or 0.01
 getgenv().VaultLandingDuration = getgenv().VaultLandingDuration or 3
 
 MakeToggle("VaultLanding", "Vault Landing", function(val)
     getgenv().VaultLandingActive = val
 end)
-MakeSlider("Vault Speed", 0, 1.0, 0.2, function(val)
+MakeSlider("Vault Speed", 0, 1.0, 0.01, function(val)
     getgenv().VaultLandingSpeed = val
 end, 2)
 MakeSlider("Vault Duration", 1, 10, 3, function(val)
@@ -4006,7 +4006,7 @@ MakeToggle("HitboxToggle", "Expand Hitboxes", function(val)
     end
 end)
 
-local crosshairOffsetX = -20
+local crosshairOffsetX = 0
 local crosshairOffsetY = -20
 local crosshairSize = 10
 
@@ -4040,7 +4040,7 @@ MakeToggle("CrosshairToggle", "External Crosshair", function(val)
     end
 end)
 
-MakeSlider("Crosshair X Offset", -200, 200, -20, function(val)
+MakeSlider("Crosshair X Offset", -200, 200, 0, function(val)
     crosshairOffsetX = val
     if crosshairDot and crosshairDot:FindFirstChild("Dot") then
         crosshairDot.Dot.Position = UDim2.new(0.5, crosshairOffsetX, 0.5, crosshairOffsetY)
@@ -36245,7 +36245,7 @@ end)
 getgenv().AntiFailGenActive = getgenv().AntiFailGenActive or false
 getgenv().AutoPerfectActive = getgenv().AutoPerfectActive or false
 getgenv().SpeedBoostActive = getgenv().SpeedBoostActive or false
-getgenv().SpeedBoostMultiplier = getgenv().SpeedBoostMultiplier or 0.05
+getgenv().SpeedBoostMultiplier = getgenv().SpeedBoostMultiplier or 0.01
 
 local ActualPlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
 
@@ -36326,7 +36326,7 @@ getgenv().VDSpeedBoostConnection = RunService.Heartbeat:Connect(function(dt)
     if isSprinting or tempMult > 0 then
         local userVal = 0
         if speedBoostActive then
-            userVal = tonumber(getgenv().SpeedBoostMultiplier) or 0.05
+            userVal = tonumber(getgenv().SpeedBoostMultiplier) or 0.01
         end
         if tempMult > userVal then
             userVal = tempMult
