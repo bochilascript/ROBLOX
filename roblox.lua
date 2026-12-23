@@ -2958,14 +2958,14 @@ local ESPConfig = {
 }
 
 local ESPColors = {
-    Killer    = Color3.fromRGB(255, 30, 45),
-    Survivor  = Color3.fromRGB(40, 100, 255),
-    Generator = Color3.fromRGB(255, 128, 0),
-    Hook      = Color3.fromRGB(255, 80, 80),
-    Pallet    = Color3.fromRGB(255, 255, 50),
-    Trap      = Color3.fromRGB(255, 140, 0),
-    Window = Color3.fromRGB(0, 255, 255),
-    Gate = Color3.fromRGB(255, 215, 0),
+    Killer    = Color3.fromRGB(255, 0, 40),
+    Survivor  = Color3.fromRGB(0, 140, 255),
+    Generator = Color3.fromRGB(255, 115, 0),
+    Hook      = Color3.fromRGB(255, 0, 200),
+    Pallet    = Color3.fromRGB(255, 255, 0),
+    Trap      = Color3.fromRGB(0, 255, 90),
+    Window    = Color3.fromRGB(0, 240, 255),
+    Gate      = Color3.fromRGB(185, 70, 255),
 }
 
 local playerESPConns = {}
@@ -3156,7 +3156,7 @@ local function createObjectESP(tag, obj, displayName, color, showPercent)
     hl.Adornee = obj
     hl.FillColor = color
     hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-    hl.FillTransparency = 0.5
+    hl.FillTransparency = 0.35
     hl.OutlineTransparency = 0
     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 
@@ -3172,9 +3172,10 @@ local function createObjectESP(tag, obj, displayName, color, showPercent)
             end
         end)()
     if attachPart then
+        local isLargeText = showPercent or (tag == "TrapESP")
         local bb = Instance.new("BillboardGui", holder)
         bb.Adornee = attachPart
-        bb.Size = UDim2.new(0, 90, 0, 36)
+        bb.Size = isLargeText and UDim2.new(0, 110, 0, 44) or UDim2.new(0, 90, 0, 36)
         bb.StudsOffset = Vector3.new(0, 3, 0)
         bb.AlwaysOnTop = true
         bb.MaxDistance = math.huge
@@ -3183,9 +3184,10 @@ local function createObjectESP(tag, obj, displayName, color, showPercent)
         txt.Size = UDim2.new(1, 0, 1, 0)
         txt.BackgroundTransparency = 1
         txt.Font = Enum.Font.GothamBold
-        txt.TextSize = 10
+        txt.TextSize = isLargeText and 13 or 10
         txt.TextColor3 = color
-        txt.TextStrokeTransparency = 0.2
+        txt.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+        txt.TextStrokeTransparency = 0
         txt.TextYAlignment = Enum.TextYAlignment.Center
 
         local conn
@@ -3367,7 +3369,7 @@ local function refreshObjectESP()
                 if not ESPConfig.ShowClosestHookOnly then
                     createObjectESP("HookESP", obj, "Hook", ESPColors.Hook, false)
                 end
-            elseif (name == "Pallet" or name == "Palletwrong" or string.find(string.lower(name), "pallet", 1, true) or (obj.Parent and string.lower(obj.Parent.Name) == "pallets")) and ESPConfig.PalletESP then
+            elseif string.lower(name) == "newpallet" and obj.Parent and string.lower(obj.Parent.Name) == "pallets" and obj.Parent.Parent and obj.Parent.Parent.Name == "Map" and obj.Parent.Parent.Parent == workspace and ESPConfig.PalletESP then
                 createObjectESP("PalletESP", obj, "Pallet", ESPColors.Pallet, false)
             elseif string.find(string.lower(name), "trap", 1, true) and (obj:IsA("Model") or obj:IsA("BasePart")) and ESPConfig.TrapESP then
                 createObjectESP("TrapESP", obj, "Trap", ESPColors.Trap, false)
@@ -3465,7 +3467,7 @@ MakeToggle("TrapESP", "Trap ESP", function(val)
         refreshObjectESP()
         task.spawn(function()
             while ESPConfig.TrapESP do
-                task.wait(3)
+                task.wait(15)
                 if ESPConfig.TrapESP then
                     pcall(refreshObjectESP)
                 end
@@ -4502,6 +4504,16 @@ if hookfunction and checkcaller then
             if typeof(self) == "Instance" then
                 local name = self.Name
                 local args = {...}
+
+                if name == "FreeTrap" then
+                    warn("[VD TRAP TRACK] FreeTrap FireServer:", tostring(args[1]), tostring(args[2]))
+                    if args[1] == "begin" then
+                        getgenv().VDTrapSkillCheckActive = true
+                        getgenv().VDTrapSkillCheckAt = tick()
+                    elseif args[1] == "perfect" or args[1] == "good" or args[1] == "fail" or args[1] == "end" then
+                        getgenv().VDTrapSkillCheckActive = false
+                    end
+                end
                 
                 if name == "Activate" and _G.VDInfFlashlight then
                     local s2, pName = pcall(function() return self.Parent.Name end)
@@ -5102,6 +5114,106 @@ MakeButton("Instant Self Heal", function()
             end
         end
     end)
+end)
+
+MakeToggle("AutoDagger", "Auto Dagger (Parry)", function(val)
+    autoParryActive = val
+end)
+
+MakeSlider("Dagger Range (studs)", 5, 30, autoParryDistance, function(val)
+    autoParryDistance = val
+end)
+
+task.spawn(function()
+    local lastDaggerTime = 0
+    local attackKeywords = {"attack", "swing", "slash", "lunge", "hit", "m1", "stab", "strike", "melee", "chop", "kill"}
+    local function isKillerAttacking(killerChar, killerHum)
+        for _, attr in ipairs({"Attacking", "IsAttacking", "Swinging", "Lunging", "M1"}) do
+            if killerChar:GetAttribute(attr) == true then return true end
+            local bv = killerChar:FindFirstChild(attr)
+            if bv and bv:IsA("BoolValue") and bv.Value then return true end
+        end
+        local animator = killerHum:FindFirstChildOfClass("Animator") or killerHum
+        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+            local tName = string.lower(tostring(track.Name or ""))
+            local aName = string.lower(tostring((track.Animation and track.Animation.Name) or ""))
+            for _, kw in ipairs(attackKeywords) do
+                if string.find(tName, kw, 1, true) or string.find(aName, kw, 1, true) then
+                    return true
+                end
+            end
+            if track.Priority == Enum.AnimationPriority.Action
+            or track.Priority == Enum.AnimationPriority.Action2
+            or track.Priority == Enum.AnimationPriority.Action3
+            or track.Priority == Enum.AnimationPriority.Action4 then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function findDaggerTool(myChar)
+        for _, container in ipairs({myChar, LocalPlayer:FindFirstChild("Backpack")}) do
+            if container then
+                for _, item in ipairs(container:GetChildren()) do
+                    if item:IsA("Tool") then
+                        local n = string.lower(item.Name)
+                        if string.find(n, "dagger", 1, true) or string.find(n, "parry", 1, true) then
+                            return item
+                        end
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    while true do
+        task.wait(0.05)
+        if autoParryActive then
+            pcall(function()
+                local now = os.clock()
+                if now - lastDaggerTime < 1.0 then return end
+                local myChar = LocalPlayer.Character
+                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+                if not myRoot or not myHum or myHum.Health <= 0 then return end
+
+                local dagger = findDaggerTool(myChar)
+                if not dagger then return end
+
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and (p:GetAttribute("Role") == "Killer" or (p.Team and p.Team.Name == "Killer")) then
+                        local kChar = p.Character
+                        local kRoot = kChar and kChar:FindFirstChild("HumanoidRootPart")
+                        local kHum = kChar and kChar:FindFirstChildOfClass("Humanoid")
+                        if kRoot and kHum and kHum.Health > 0 then
+                            local dist = (kRoot.Position - myRoot.Position).Magnitude
+                            if dist <= autoParryDistance and isKillerAttacking(kChar, kHum) then
+                                lastDaggerTime = now
+                                if dagger.Parent ~= myChar then
+                                    myHum:EquipTool(dagger)
+                                    task.wait(0.03)
+                                end
+                                dagger:Activate()
+                                local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+                                local items = remotes and remotes:FindFirstChild("Items")
+                                local dFolder = items and (items:FindFirstChild(dagger.Name) or items:FindFirstChild("Parrying Dagger") or items:FindFirstChild("Dagger"))
+                                if dFolder then
+                                    for _, ev in ipairs(dFolder:GetChildren()) do
+                                        if ev:IsA("RemoteEvent") then
+                                            ev:FireServer()
+                                        end
+                                    end
+                                end
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
 end)
 
 MakeButton("Instant Heal Others", function()
@@ -11846,7 +11958,7 @@ function toggleMaxZoom(state)
             local cam = Workspace.CurrentCamera
             local char = Player.Character
             local head = char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
-            if cam and head and (cam.CFrame.Position - head.Position).Magnitude < 12 then
+            if cam and head and (cam.CFrame.Position - head.Position).Magnitude < (maxZoomExtraDist + 15) then
                 cam.CFrame = cam.CFrame * CFrame.new(0, 0, maxZoomExtraDist)
             end
         end
@@ -36486,10 +36598,18 @@ getgenv().InitializeAutoPerfect = function()
                 
                 getgenv().SkillCheckLoggerConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
                     if input.KeyCode == Enum.KeyCode.Space then
+                        local tp = check:FindFirstChild("TrapPerfect")
+                        local tg = check:FindFirstChild("TrapGoal")
+                        local isTrap = (tp and tp.Visible) or (tg and tg.Visible)
+                        local activeGoal = (isTrap and ((tp and tp.Visible and tp) or tg)) or goal
                         local lr = line.Rotation % 360
-                        local gr = goal.Rotation % 360
+                        local gr = activeGoal.Rotation % 360
                         local diff = (lr - gr) % 360
-                        warn(string.format("[SKILL CHECK LOGGER] Line: %.1f | Goal: %.1f | Offset Difference: %.1f", lr, gr, diff))
+                        warn(string.format("[SKILL CHECK LOGGER] %s | Line: %.1f | ActiveGoal: %.1f | Diff: %.1f | Goal(V=%s,R=%.1f) | TrapGoal(V=%s,R=%.1f) | TrapPerfect(V=%s,R=%.1f)",
+                            isTrap and "TRAP" or "GEN", lr, gr, diff,
+                            tostring(goal.Visible), goal.Rotation % 360,
+                            tostring(tg and tg.Visible), tg and (tg.Rotation % 360) or -1,
+                            tostring(tp and tp.Visible), tp and (tp.Rotation % 360) or -1))
                         
                         
                         local childNames = ""
@@ -36511,35 +36631,52 @@ getgenv().InitializeAutoPerfect = function()
                 
                 local hasPressedForThisCycle = false
                 local lastDiff = nil
+                local lastActiveGoal = nil
+                local lastPressTime = 0
+                local tp = check:FindFirstChild("TrapPerfect")
+                local tg = check:FindFirstChild("TrapGoal")
                 HeartbeatConnection = RunService.Heartbeat:Connect(function()
                     if not getgenv().AutoPerfectActive then
                         if HeartbeatConnection then HeartbeatConnection:Disconnect() HeartbeatConnection = nil end
                         return
                     end
                     
-                    local lr, gr = line.Rotation % 360, goal.Rotation % 360
+                    local isTrap = (tp and tp.Visible) or (tg and tg.Visible)
+                    local activeGoal = (isTrap and ((tp and tp.Visible and tp) or tg)) or goal
+                    if activeGoal ~= lastActiveGoal then
+                        lastActiveGoal = activeGoal
+                        lastDiff = nil
+                    end
+                    local lr, gr = line.Rotation % 360, activeGoal.Rotation % 360
                     local currentDiff = (lr - gr) % 360
                     
                     if currentDiff < 90 or currentDiff > 150 then
                         hasPressedForThisCycle = false
                     end
                     
-                    if not hasPressedForThisCycle then
+                    if not hasPressedForThisCycle and (os.clock() - (getgenv()._AutoPerfectLastPress or 0)) >= 0.25 then
                         local shouldPress = false
                         if currentDiff >= 104 and currentDiff <= 112 then
                             shouldPress = true
                         elseif lastDiff then
                             local sweep = (currentDiff - lastDiff) % 360
                             local targetOffset = (108 - lastDiff) % 360
-                            if sweep < 90 and targetOffset <= sweep then
+                            local revSweep = (lastDiff - currentDiff) % 360
+                            local revTargetOffset = (lastDiff - 108) % 360
+                            if (sweep < 90 and targetOffset <= sweep) or (revSweep < 90 and revTargetOffset <= revSweep) then
                                 shouldPress = true
                             end
                         end
                         
                         if shouldPress then
                             hasPressedForThisCycle = true
+                            lastPressTime = os.clock()
+                            getgenv()._AutoPerfectLastPress = lastPressTime
                             local VirtualInputManager = game:GetService("VirtualInputManager")
                             VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+                            task.delay(0.03, function()
+                                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+                            end)
                             
                             pcall(function()
                                 local function getMobileCheckBtn()
