@@ -2595,7 +2595,7 @@ VDMiniFrame.Draggable = true
 VDMiniFrame.Parent = ScreenGui
 
 task.spawn(function()
-    local ok, data = pcall(function() return game:HttpGet("https://cdn.phototourl.com/free/2026-07-20-8d7ad0b1-1b67-4b74-9a7f-3ea780201e63.jpg") end)
+    local ok, data = pcall(function() return game:HttpGet("https://files.catbox.moe/pfuvg5.jpg") end)
     if ok and data and type(writefile) == "function" then
         local fileName = "pixecute_vd_logov1.png"
         pcall(function() writefile(fileName, data) end)
