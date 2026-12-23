@@ -2949,6 +2949,7 @@ local ESPConfig = {
     GeneratorESP = false,
     HookESP = false,
     PalletESP = false,
+    TrapESP = false,
     WindowESP = false,
     GateESP = false,
     ShowDistance = true,
@@ -2962,6 +2963,7 @@ local ESPColors = {
     Generator = Color3.fromRGB(255, 128, 0),
     Hook      = Color3.fromRGB(255, 80, 80),
     Pallet    = Color3.fromRGB(255, 255, 50),
+    Trap      = Color3.fromRGB(255, 140, 0),
     Window = Color3.fromRGB(0, 255, 255),
     Gate = Color3.fromRGB(255, 215, 0),
 }
@@ -3365,8 +3367,10 @@ local function refreshObjectESP()
                 if not ESPConfig.ShowClosestHookOnly then
                     createObjectESP("HookESP", obj, "Hook", ESPColors.Hook, false)
                 end
-            elseif (name == "Pallet" or name == "Palletwrong" or (obj.Parent and obj.Parent.Name == "Pallets")) and ESPConfig.PalletESP then
+            elseif (name == "Pallet" or name == "Palletwrong" or string.find(string.lower(name), "pallet", 1, true) or (obj.Parent and string.lower(obj.Parent.Name) == "pallets")) and ESPConfig.PalletESP then
                 createObjectESP("PalletESP", obj, "Pallet", ESPColors.Pallet, false)
+            elseif string.find(string.lower(name), "trap", 1, true) and (obj:IsA("Model") or obj:IsA("BasePart")) and ESPConfig.TrapESP then
+                createObjectESP("TrapESP", obj, "Trap", ESPColors.Trap, false)
             elseif (name == "Window" or name == "Vault") and ESPConfig.WindowESP then
                 createObjectESP("WindowESP", obj, "Window", ESPColors.Window, false)
             elseif (name == "Lever" or name == "Gate" or name == "ExitGate" or name == "Escape" or name == "Exit"
@@ -3453,6 +3457,23 @@ end)
 MakeToggle("PalletESP", "Pallet ESP", function(val)
     ESPConfig.PalletESP = val
     if val then refreshObjectESP() else clearObjectESPByTag("PalletESP") end
+end)
+
+MakeToggle("TrapESP", "Trap ESP", function(val)
+    ESPConfig.TrapESP = val
+    if val then
+        refreshObjectESP()
+        task.spawn(function()
+            while ESPConfig.TrapESP do
+                task.wait(3)
+                if ESPConfig.TrapESP then
+                    pcall(refreshObjectESP)
+                end
+            end
+        end)
+    else
+        clearObjectESPByTag("TrapESP")
+    end
 end)
 
 MakeToggle("WindowESP", "Window ESP", function(val)
@@ -3626,7 +3647,7 @@ local function MakeTextBox(text, defaultVal, callback)
             if num then
                 if callback then callback(num) end
             else
-                box.Text = tostring(getgenv().SpeedBoostMultiplier or 0.01)
+                box.Text = tostring(getgenv().SpeedBoostMultiplier or 0.03)
             end
         else
             if callback then callback(box.Text) end
@@ -3711,7 +3732,7 @@ MakeToggle("VDSpeedBoost", "Speed Boost (Violence)", function(val)
     end
 end)
 
-MakeTextBox("Speed Boost Value (Studs)", getgenv().SpeedBoostMultiplier or 0.01, function(val)
+MakeTextBox("Speed Boost Value (Studs)", getgenv().SpeedBoostMultiplier or 0.03, function(val)
     getgenv().SpeedBoostMultiplier = val
 end)
 
@@ -5809,7 +5830,7 @@ local function RefreshAllESP()
     stopPlayerESP()
     clearObjectESPByTag("All")
     if ESPConfig.PlayerESP then startPlayerESP() end
-    if ESPConfig.GeneratorESP or ESPConfig.HookESP or ESPConfig.PalletESP or ESPConfig.WindowESP or ESPConfig.GateESP or ESPConfig.ZombieESP then
+    if ESPConfig.GeneratorESP or ESPConfig.HookESP or ESPConfig.PalletESP or ESPConfig.TrapESP or ESPConfig.WindowESP or ESPConfig.GateESP or ESPConfig.ZombieESP then
         refreshObjectESP()
     end
 end
@@ -5855,6 +5876,7 @@ MakeButton("Clear All ESP", function()
     ESPConfig.GeneratorESP = false
     ESPConfig.HookESP = false
     ESPConfig.PalletESP = false
+    ESPConfig.TrapESP = false
     ESPConfig.WindowESP = false
     ESPConfig.GateESP = false
     for _, obj in ipairs(GuiParent:FindFirstChild("PXViolenceDistrict") and GuiParent.PXViolenceDistrict:GetDescendants() or {}) do
@@ -11788,6 +11810,10 @@ AimbotScopeBtn.MouseButton1Click:Connect(function() toggleAimbotScope() end)
 MaxZoomBtn = nil
 maxZoomActive = false
 maxZoomConnection = nil
+maxZoomPropConns = {}
+maxZoomOrigCameraMode = nil
+maxZoomExtraDist = 0
+maxZoomWheelConn = nil
 function toggleMaxZoom(state)
     if state == nil then maxZoomActive = not maxZoomActive else maxZoomActive = state end
     if MaxZoomBtn then
@@ -11797,23 +11823,73 @@ function toggleMaxZoom(state)
         MiniMaxZoomBtn.Text = maxZoomActive and "Max Zoom: ON" or "Max Zoom: OFF"
         MiniMaxZoomBtn.TextColor3 = maxZoomActive and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(255, 50, 50)
     end
-    if maxZoomActive then
-        Player.CameraMaxZoomDistance = 100000
-        Player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
-        if not maxZoomConnection then
-            maxZoomConnection = RunService.RenderStepped:Connect(function()
-                if Player.CameraMaxZoomDistance ~= 100000 then
-                    Player.CameraMaxZoomDistance = 100000
-                end
-                if Player.DevCameraOcclusionMode ~= Enum.DevCameraOcclusionMode.Invisicam then
-                    Player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
-                end
-            end)
+    local function applyForceZoom()
+        if not maxZoomActive then return end
+        if Player.CameraMode ~= Enum.CameraMode.Classic then
+            Player.CameraMode = Enum.CameraMode.Classic
         end
+        if Player.CameraMinZoomDistance > 0.5 then
+            Player.CameraMinZoomDistance = 0.5
+        end
+        if Player.CameraMaxZoomDistance ~= 100000 then
+            Player.CameraMaxZoomDistance = 100000
+        end
+        if Player.DevCameraOcclusionMode ~= Enum.DevCameraOcclusionMode.Invisicam then
+            Player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Invisicam
+        end
+        pcall(function()
+            local sp = game:GetService("StarterPlayer")
+            if sp.CameraMode ~= Enum.CameraMode.Classic then sp.CameraMode = Enum.CameraMode.Classic end
+            if sp.CameraMaxZoomDistance ~= 100000 then sp.CameraMaxZoomDistance = 100000 end
+        end)
+        if maxZoomExtraDist > 0 then
+            local cam = Workspace.CurrentCamera
+            local char = Player.Character
+            local head = char and (char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart"))
+            if cam and head and (cam.CFrame.Position - head.Position).Magnitude < 12 then
+                cam.CFrame = cam.CFrame * CFrame.new(0, 0, maxZoomExtraDist)
+            end
+        end
+    end
+    if maxZoomActive then
+        maxZoomOrigCameraMode = Player.CameraMode
+        maxZoomExtraDist = 0
+        applyForceZoom()
+        pcall(function() RunService:UnbindFromRenderStep("PIXECUTE_MaxZoomForce") end)
+        RunService:BindToRenderStep("PIXECUTE_MaxZoomForce", Enum.RenderPriority.Camera.Value + 2, applyForceZoom)
+        for _, c in ipairs(maxZoomPropConns) do pcall(function() c:Disconnect() end) end
+        maxZoomPropConns = {
+            Player:GetPropertyChangedSignal("CameraMaxZoomDistance"):Connect(applyForceZoom),
+            Player:GetPropertyChangedSignal("CameraMode"):Connect(applyForceZoom),
+            Player:GetPropertyChangedSignal("DevCameraOcclusionMode"):Connect(applyForceZoom)
+        }
+        if maxZoomWheelConn then pcall(function() maxZoomWheelConn:Disconnect() end) end
+        maxZoomWheelConn = UserInputService.InputChanged:Connect(function(input, gp)
+            if not maxZoomActive or gp then return end
+            if input.UserInputType == Enum.UserInputType.MouseWheel then
+                if input.Position.Z < 0 then
+                    maxZoomExtraDist = math.max(0, maxZoomExtraDist + 4)
+                elseif input.Position.Z > 0 then
+                    maxZoomExtraDist = math.max(0, maxZoomExtraDist - 4)
+                end
+            end
+        end)
     else
+        pcall(function() RunService:UnbindFromRenderStep("PIXECUTE_MaxZoomForce") end)
+        for _, c in ipairs(maxZoomPropConns) do pcall(function() c:Disconnect() end) end
+        maxZoomPropConns = {}
+        if maxZoomWheelConn then
+            pcall(function() maxZoomWheelConn:Disconnect() end)
+            maxZoomWheelConn = nil
+        end
+        maxZoomExtraDist = 0
         if maxZoomConnection then
             maxZoomConnection:Disconnect()
             maxZoomConnection = nil
+        end
+        if maxZoomOrigCameraMode then
+            pcall(function() Player.CameraMode = maxZoomOrigCameraMode end)
+            maxZoomOrigCameraMode = nil
         end
         Player.CameraMaxZoomDistance = 128
         Player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
@@ -36245,7 +36321,7 @@ end)
 getgenv().AntiFailGenActive = getgenv().AntiFailGenActive or false
 getgenv().AutoPerfectActive = getgenv().AutoPerfectActive or false
 getgenv().SpeedBoostActive = getgenv().SpeedBoostActive or false
-getgenv().SpeedBoostMultiplier = getgenv().SpeedBoostMultiplier or 0.01
+getgenv().SpeedBoostMultiplier = getgenv().SpeedBoostMultiplier or 0.03
 
 local ActualPlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
 
@@ -36326,7 +36402,7 @@ getgenv().VDSpeedBoostConnection = RunService.Heartbeat:Connect(function(dt)
     if isSprinting or tempMult > 0 then
         local userVal = 0
         if speedBoostActive then
-            userVal = tonumber(getgenv().SpeedBoostMultiplier) or 0.01
+            userVal = tonumber(getgenv().SpeedBoostMultiplier) or 0.03
         end
         if tempMult > userVal then
             userVal = tempMult
