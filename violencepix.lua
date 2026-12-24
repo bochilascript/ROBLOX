@@ -1,4 +1,3 @@
--- PIXECUTE VIOLENCE DISTRICT (STANDALONE)
 local Player = game.Players.LocalPlayer
 function getSafeGuiParent()
     if gethui then
