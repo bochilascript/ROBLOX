@@ -5692,7 +5692,7 @@ local function LoadViolenceConfig()
             for key, val in pairs(configData) do
                 local item = getgenv().ViolenceConfigRegistry[key]
                 if item and item.Obj and item.Obj.SetState then
-                    item.Obj.SetState(val, true)
+                    item.Obj.SetState(val, false)
                 end
             end
             Notify("Config", "Loaded config: " .. name, 2)
