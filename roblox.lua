@@ -3371,7 +3371,7 @@ local function refreshObjectESP()
                 if not ESPConfig.ShowClosestHookOnly then
                     createObjectESP("HookESP", obj, "Hook", ESPColors.Hook, false)
                 end
-            elseif string.lower(name) == "newpallet" and obj.Parent and string.lower(obj.Parent.Name) == "pallets" and obj.Parent.Parent and obj.Parent.Parent.Name == "Map" and obj.Parent.Parent.Parent == workspace and ESPConfig.PalletESP then
+            elseif string.lower(name) == "newpallet" and obj.Parent and string.lower(obj.Parent.Name) == "pallets" and Workspace:FindFirstChild("Map") and obj:IsDescendantOf(Workspace.Map) and ESPConfig.PalletESP then
                 createObjectESP("PalletESP", obj, "Pallet", ESPColors.Pallet, false)
             elseif string.find(string.lower(name), "trap", 1, true) and (obj:IsA("Model") or obj:IsA("BasePart")) and ESPConfig.TrapESP then
                 createObjectESP("TrapESP", obj, "Trap", ESPColors.Trap, false)
@@ -3736,9 +3736,9 @@ MakeToggle("VDSpeedBoost", "Speed Boost (Violence)", function(val)
     end
 end)
 
-MakeTextBox("Speed Boost Value (Studs)", getgenv().SpeedBoostMultiplier or 0.03, function(val)
+MakeSlider("Speed Boost Value (Studs)", 0.000, 0.100, getgenv().SpeedBoostMultiplier or 0.03, function(val)
     getgenv().SpeedBoostMultiplier = val
-end)
+end, 3)
 
 local originalHealRemotes = {}
 
@@ -5672,6 +5672,7 @@ local function SaveViolenceConfig()
             if not isfolder("VIOLENCE_CONFIG") then makefolder("VIOLENCE_CONFIG") end
             writefile("VIOLENCE_CONFIG/" .. name .. ".json", json)
             Notify("Config", "Saved config: " .. name, 2)
+            if refreshVDConfigList then refreshVDConfigList() end
         end)
     else
         Notify("Config", "Failed to encode config", 2)
@@ -5709,6 +5710,7 @@ local function DeleteViolenceConfig()
         if isfile("VIOLENCE_CONFIG/" .. name .. ".json") then
             delfile("VIOLENCE_CONFIG/" .. name .. ".json")
             Notify("Config", "Deleted config: " .. name, 2)
+            if refreshVDConfigList then refreshVDConfigList() end
         else
             Notify("Config", "Config not found: " .. name, 2)
         end
@@ -5732,6 +5734,74 @@ MakeButton("Save Config", SaveViolenceConfig)
 MakeButton("Load Config", LoadViolenceConfig)
 MakeButton("Delete Config", DeleteViolenceConfig)
 MakeButton("Unload (Reset All)", UnloadViolenceConfig)
+
+do
+    local cfgListFrame = Instance.new("Frame", Content)
+    cfgListFrame.Size = UDim2.new(1, 0, 0, 120)
+    cfgListFrame.BackgroundColor3 = Theme.SurfaceAlt
+    cfgListFrame.BackgroundTransparency = 0.3
+    cfgListFrame.BorderSizePixel = 0
+    cfgListFrame.LayoutOrder = nextOrder()
+    Instance.new("UICorner", cfgListFrame).CornerRadius = UDim.new(0, 6)
+
+    local cfgHeader = Instance.new("TextLabel", cfgListFrame)
+    cfgHeader.Size = UDim2.new(1, -16, 0, 20)
+    cfgHeader.Position = UDim2.new(0, 8, 0, 2)
+    cfgHeader.BackgroundTransparency = 1
+    cfgHeader.Text = "Saved Configs (0)"
+    cfgHeader.TextColor3 = Theme.TextDim
+    cfgHeader.Font = Enum.Font.GothamBold
+    cfgHeader.TextSize = 11
+    cfgHeader.TextXAlignment = Enum.TextXAlignment.Left
+
+    local cfgScroll = Instance.new("ScrollingFrame", cfgListFrame)
+    cfgScroll.Size = UDim2.new(1, -12, 1, -26)
+    cfgScroll.Position = UDim2.new(0, 6, 0, 22)
+    cfgScroll.BackgroundTransparency = 1
+    cfgScroll.ScrollBarThickness = 4
+    cfgScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    cfgScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    local cfgLayout = Instance.new("UIListLayout", cfgScroll)
+    cfgLayout.Padding = UDim.new(0, 4)
+    cfgLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+    registerItem(cfgListFrame)
+
+    function refreshVDConfigList()
+        for _, ch in ipairs(cfgScroll:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        local names = {}
+        pcall(function()
+            if isfolder and makefolder and not isfolder("VIOLENCE_CONFIG") then makefolder("VIOLENCE_CONFIG") end
+            if listfiles then
+                for _, path in ipairs(listfiles("VIOLENCE_CONFIG")) do
+                    local fname = tostring(path):match("([^/\\]+)%.json$")
+                    if fname then table.insert(names, fname) end
+                end
+            end
+        end)
+        table.sort(names)
+        cfgHeader.Text = "Saved Configs (" .. tostring(#names) .. ")"
+        local selectedName = configNameBox.GetText()
+        for _, cName in ipairs(names) do
+            local b = Instance.new("TextButton", cfgScroll)
+            b.Size = UDim2.new(1, -6, 0, 24)
+            b.BackgroundColor3 = (cName == selectedName) and Theme.Accent or Color3.fromRGB(20, 20, 25)
+            b.Text = "  " .. cName
+            b.TextColor3 = Color3.fromRGB(255, 255, 255)
+            b.Font = Enum.Font.GothamMedium
+            b.TextSize = 11
+            b.TextXAlignment = Enum.TextXAlignment.Left
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
+            b.MouseButton1Click:Connect(function()
+                if configNameBox.SetText then configNameBox.SetText(cName) end
+                refreshVDConfigList()
+            end)
+        end
+    end
+    refreshVDConfigList()
+end
 
 MakeSection("DEBUG")
 
@@ -32915,6 +32985,69 @@ function setActive(btn: TextButton?, state: boolean)
         }):Play()
     end
 end
+local favEmotesFile = "PIXECUTE_CONFIG/fav_emotes.json"
+local favEmotes = {}
+local showingFavsOnly = false
+
+local function loadFavEmotes()
+    pcall(function()
+        if isfile and isfile(favEmotesFile) and readfile then
+            local ok, decoded = pcall(function()
+                return game:GetService("HttpService"):JSONDecode(readfile(favEmotesFile))
+            end)
+            if ok and type(decoded) == "table" then
+                favEmotes = decoded
+            end
+        end
+    end)
+end
+
+local function saveFavEmotes()
+    pcall(function()
+        if isfolder and makefolder and not isfolder("PIXECUTE_CONFIG") then
+            makefolder("PIXECUTE_CONFIG")
+        end
+        if writefile then
+            writefile(favEmotesFile, game:GetService("HttpService"):JSONEncode(favEmotes))
+        end
+    end)
+end
+
+local function isEmoteFav(id)
+    local key = tostring(id)
+    for _, v in ipairs(favEmotes) do
+        if tostring(v.id) == key then return true end
+    end
+    return false
+end
+
+local function toggleFavEmote(name, id)
+    local key = tostring(id)
+    for i, v in ipairs(favEmotes) do
+        if tostring(v.id) == key then
+            table.remove(favEmotes, i)
+            saveFavEmotes()
+            return false
+        end
+    end
+    table.insert(favEmotes, {name = name, id = id})
+    saveFavEmotes()
+    return true
+end
+
+loadFavEmotes()
+
+local favTabBtn = Instance.new("TextButton")
+favTabBtn.Size = UDim2.new(0, 90, 0, 22)
+favTabBtn.Position = UDim2.new(1, -90, 0, 0)
+favTabBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+favTabBtn.Text = "★ Fav (" .. tostring(#favEmotes) .. ")"
+favTabBtn.TextColor3 = Color3.fromRGB(255, 200, 50)
+favTabBtn.TextSize = 12
+favTabBtn.Font = Enum.Font.GothamBold
+favTabBtn.Parent = listLabel
+Instance.new("UICorner", favTabBtn).CornerRadius = UDim.new(0, 6)
+
 function createItem(name, id)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, 0, 0, 36)
@@ -32925,6 +33058,28 @@ function createItem(name, id)
     btn.Font = Enum.Font.GothamMedium
     btn.Parent = Scroll
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+    local starBtn = Instance.new("TextButton")
+    starBtn.Size = UDim2.new(0, 30, 0, 30)
+    starBtn.Position = UDim2.new(1, -34, 0.5, -15)
+    starBtn.BackgroundTransparency = 1
+    local faved = isEmoteFav(id)
+    starBtn.Text = faved and "★" or "☆"
+    starBtn.TextColor3 = faved and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(140, 140, 140)
+    starBtn.TextSize = 18
+    starBtn.Font = Enum.Font.GothamBold
+    starBtn.Parent = btn
+
+    starBtn.MouseButton1Click:Connect(function()
+        local nowFav = toggleFavEmote(name, id)
+        starBtn.Text = nowFav and "★" or "☆"
+        starBtn.TextColor3 = nowFav and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(140, 140, 140)
+        favTabBtn.Text = "★ Fav (" .. tostring(#favEmotes) .. ")"
+        if showingFavsOnly and not nowFav then
+            btn:Destroy()
+        end
+    end)
+
     btn.MouseButton1Click:Connect(function()
         if activeButton and activeButton ~= btn then setActive(activeButton, false) end
         activeButton = btn
@@ -32933,6 +33088,33 @@ function createItem(name, id)
         playEmoteById(id)
     end)
 end
+
+local function renderEmoteList(tbl)
+    for _, child in ipairs(Scroll:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+    activeButton = nil
+    for _, item in ipairs(tbl) do
+        createItem(item.name, item.id)
+    end
+end
+
+favTabBtn.MouseButton1Click:Connect(function()
+    showingFavsOnly = not showingFavsOnly
+    if showingFavsOnly then
+        favTabBtn.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+        favTabBtn.TextColor3 = Color3.fromRGB(15, 15, 15)
+        listLabel.Text = "Favorite Emotes:"
+        renderEmoteList(favEmotes)
+    else
+        favTabBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        favTabBtn.TextColor3 = Color3.fromRGB(255, 200, 50)
+        listLabel.Text = "Daftar Emote:"
+        renderEmoteList(EmoteList)
+    end
+end)
 for _, item in ipairs(EmoteList) do
     createItem(item.name, item.id)
 end
@@ -36381,14 +36563,10 @@ if getgenv().VDSpeedBoostConnection then
     getgenv().VDSpeedBoostConnection = nil
 end
 
-local _speedBoostFrameCounter = 0
 getgenv().VDSpeedBoostConnection = RunService.Heartbeat:Connect(function(dt)
     local tempMult = getgenv().TempSpeedBoostMultiplier or 0
     local speedBoostActive = getgenv().SpeedBoostActive
     if not speedBoostActive and tempMult <= 0 then return end
-    
-    _speedBoostFrameCounter = _speedBoostFrameCounter + 1
-    if _speedBoostFrameCounter % 3 ~= 0 then return end
     
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -36421,9 +36599,19 @@ getgenv().VDSpeedBoostConnection = RunService.Heartbeat:Connect(function(dt)
             userVal = tempMult
         end
         local safeMultiplier = math.clamp(userVal, 0, 1.0)
-        pcall(function()
-            char:TranslateBy(hum.MoveDirection * safeMultiplier)
-        end)
+        local frameStep = math.min(safeMultiplier * math.clamp((dt or 0.016) * 20, 0.25, 1.0), 0.032)
+        if frameStep > 0.001 then
+            local moveDir = hum.MoveDirection
+            local rayParams = RaycastParams.new()
+            rayParams.FilterType = Enum.RaycastFilterType.Exclude
+            rayParams.FilterDescendantsInstances = {char}
+            local wallHit = Workspace:Raycast(root.Position, moveDir * (frameStep + 1.5), rayParams)
+            if not wallHit then
+                pcall(function()
+                    char:TranslateBy(moveDir * frameStep)
+                end)
+            end
+        end
     end
 end)
 
