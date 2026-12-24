@@ -3529,10 +3529,40 @@ MakeToggle("VisualAntiLag", "Anti Lag (Extreme)", function(val)
     end
 end)
 
+local function vdRefreshCharacter(keepPosition)
+    if keepPosition == nil then keepPosition = true end
+    local plr = Players.LocalPlayer
+    if not plr then return end
+    local char = plr.Character
+    if not char then return end
+    local savedCFrame = nil
+    if keepPosition then
+        pcall(function() savedCFrame = char:GetPivot() end)
+    end
+    local hum = char:FindFirstChild("Humanoid")
+    if hum then
+        hum.Health = 0
+    elseif char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart:Destroy()
+    end
+    if keepPosition and savedCFrame then
+        local newChar = plr.CharacterAdded:Wait()
+        local hrp = newChar:WaitForChild("HumanoidRootPart", 5)
+        if hrp then
+            task.wait(0.3)
+            pcall(function() newChar:PivotTo(savedCFrame) end)
+        end
+    end
+end
+
 MakeButton("Toggle Hardware Monitor", function()
     if typeof(_G.ToggleFPSPingMonitor) == "function" then
         _G.ToggleFPSPingMonitor()
     end
+end)
+
+MakeButton("Refresh Character", function()
+    task.spawn(vdRefreshCharacter, true)
 end)
 
 activeCategoryName = "Survivor"
@@ -3544,9 +3574,12 @@ MakeButton("Instant Self Heal", function()
         if not char or not char:FindFirstChild("Humanoid") then return end
         local hp = char.Humanoid.Health
         if hp < 100 and hp > 0 then
+            local guid = game:GetService("HttpService"):GenerateGUID(false):upper()
             local args = {
                 char:WaitForChild("HumanoidRootPart"),
-                true
+                true,
+                guid,
+                char
             }
             game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("Healing"):WaitForChild("HealEvent"):FireServer(unpack(args))
             
