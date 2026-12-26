@@ -175,87 +175,7 @@ function toggleMaxZoom(state)
         Player.DevCameraOcclusionMode = Enum.DevCameraOcclusionMode.Zoom
     end
 end
-function toggleAntiLag(state)
-    if state == nil then
-        antiLagActive = not antiLagActive
-    else
-        antiLagActive = state
-    end
-    if antiLagActive then
-        setButtonActive(AntiLagBtn, true)
-        applyAntiLag()
-    else
-        setButtonActive(AntiLagBtn, false)
-        resetAntiLag()
-    end
-end
-    _G.ToggleFPSPingMonitor = function()
-        if monitorGui then
-            if monitorConnection then monitorConnection:Disconnect() end
-            monitorGui:Destroy()
-            monitorGui = nil
-            notifyPlayer("Monitor", "FPS & Ping Monitor ditutup.")
-            if FPSPingBtn and typeof(setActive) == "function" then setActive(FPSPingBtn, false) end
-        else
-            monitorGui = Instance.new("ScreenGui")
-            monitorGui.Name = "FPSPingMonitor"
-            monitorGui.ResetOnSpawn = false
-            if FPSPingBtn and typeof(setActive) == "function" then setActive(FPSPingBtn, true) end
-            local guiParent = nil
-            if typeof(gethui) == "function" then guiParent = gethui()
-            elseif typeof(get_hidden_gui) == "function" then guiParent = get_hidden_gui()
-            elseif game:GetService("CoreGui") then guiParent = game:GetService("CoreGui")
-            else guiParent = PlayerGui end
-            monitorGui.Parent = guiParent
-            local monitorFrame = Instance.new("Frame")
-            monitorFrame.Size = UDim2.new(0, 0, 0, 40) 
-            monitorFrame.AutomaticSize = Enum.AutomaticSize.X 
-            monitorFrame.Position = UDim2.new(0.5, 0, 0, 10) 
-            monitorFrame.AnchorPoint = Vector2.new(0.5, 0)
-            monitorFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0) 
-            monitorFrame.BackgroundTransparency = 0.2
-            monitorFrame.BorderSizePixel = 0
-            monitorFrame.Active = true
-            monitorFrame.Parent = monitorGui
-            local corner = Instance.new("UICorner")
-            corner.CornerRadius = UDim.new(0, 8)
-            corner.Parent = monitorFrame
-            
-            local stroke = Instance.new("UIStroke")
-            stroke.Color = Color3.fromRGB(255, 0, 0) 
-            stroke.Thickness = 2
-            stroke.Parent = monitorFrame
-            
-            
-            local listLayout = Instance.new("UIListLayout")
-            listLayout.FillDirection = Enum.FillDirection.Horizontal
-            listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-            listLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-            listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-            listLayout.Padding = UDim.new(0, 15)
-            listLayout.Parent = monitorFrame
-
-            
-            local leftSpacer = Instance.new("Frame")
-            leftSpacer.Size = UDim2.new(0, 10, 1, 0)
-            leftSpacer.BackgroundTransparency = 1
-            leftSpacer.LayoutOrder = 0
-            leftSpacer.Parent = monitorFrame
-
-            local dragging = false
-            local dragInput, dragStart, startPos
-            monitorFrame.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                    dragging = true
-                    dragStart = input.Position
-                    startPos = monitorFrame.Position
-                    input.Changed:Connect(function()
-                        if input.UserInputState == Enum.UserInputState.End then dragging = false end
-                    end)
-                end
-            end)
-        end
-    end
+-- Shared helpers (toggleAntiLag & Hardware Monitor removed in clean-up)
 speedTrailOn = true
 local speedOn = false
 local selendangPart = nil
@@ -421,7 +341,8 @@ MasterModalFix.Text = ""
 MasterModalFix.Parent = CursorGui
 
 local lastExternalCursorVis = false
-RunService.RenderStepped:Connect(function()
+local cursorRenderConn
+cursorRenderConn = RunService.RenderStepped:Connect(function()
 	local isMainGuiVisible = false
 	local coreGui = game:GetService("CoreGui")
 	local playerGui = Player and Player:FindFirstChildOfClass("PlayerGui")
@@ -540,20 +461,126 @@ local function getRoot(char)
     return char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
 end
 
-local Theme = {
-    Background  = Color3.fromRGB(5, 5, 5),
-    Surface     = Color3.fromRGB(15, 15, 15),
-    SurfaceAlt  = Color3.fromRGB(25, 25, 30),
-    Accent      = Color3.fromRGB(255, 50, 50),
-    AccentDim   = Color3.fromRGB(150, 30, 30),
-    Text        = Color3.fromRGB(255, 255, 255),
-    TextDim     = Color3.fromRGB(180, 180, 180),
-    ToggleOff   = Color3.fromRGB(60, 60, 60),
-    Border      = Color3.fromRGB(255, 255, 255),
-    Section     = Color3.fromRGB(255, 50, 50),
-    ScrollBar   = Color3.fromRGB(255, 255, 255),
-    NotifBg     = Color3.fromRGB(20, 20, 20),
+local VDThemePresets = {
+    NovaPay = {
+        Corner = 10,
+        Dark = {
+            Background  = Color3.fromRGB(10, 15, 26),
+            Surface     = Color3.fromRGB(15, 23, 40),
+            SurfaceAlt  = Color3.fromRGB(20, 30, 50),
+            Accent      = Color3.fromRGB(59, 130, 246),
+            AccentDim   = Color3.fromRGB(37, 99, 235),
+            Text        = Color3.fromRGB(230, 238, 250),
+            TextDim     = Color3.fromRGB(148, 163, 184),
+            ToggleOff   = Color3.fromRGB(35, 48, 72),
+            Border      = Color3.fromRGB(59, 130, 246),
+            Section     = Color3.fromRGB(96, 165, 250),
+            ScrollBar   = Color3.fromRGB(96, 165, 250),
+            NotifBg     = Color3.fromRGB(15, 23, 40),
+        },
+        Light = {
+            Background  = Color3.fromRGB(240, 245, 252),
+            Surface     = Color3.fromRGB(255, 255, 255),
+            SurfaceAlt  = Color3.fromRGB(228, 236, 248),
+            Accent      = Color3.fromRGB(37, 99, 235),
+            AccentDim   = Color3.fromRGB(29, 78, 216),
+            Text        = Color3.fromRGB(15, 23, 42),
+            TextDim     = Color3.fromRGB(71, 85, 105),
+            ToggleOff   = Color3.fromRGB(195, 208, 226),
+            Border      = Color3.fromRGB(37, 99, 235),
+            Section     = Color3.fromRGB(37, 99, 235),
+            ScrollBar   = Color3.fromRGB(59, 130, 246),
+            NotifBg     = Color3.fromRGB(255, 255, 255),
+        },
+    },
+    Luminary = {
+        Corner = 10,
+        Dark = {
+            Background  = Color3.fromRGB(13, 13, 16),
+            Surface     = Color3.fromRGB(21, 21, 26),
+            SurfaceAlt  = Color3.fromRGB(29, 29, 35),
+            Accent      = Color3.fromRGB(203, 213, 225),
+            AccentDim   = Color3.fromRGB(148, 163, 184),
+            Text        = Color3.fromRGB(244, 244, 245),
+            TextDim     = Color3.fromRGB(140, 140, 152),
+            ToggleOff   = Color3.fromRGB(48, 48, 56),
+            Border      = Color3.fromRGB(160, 160, 172),
+            Section     = Color3.fromRGB(203, 213, 225),
+            ScrollBar   = Color3.fromRGB(203, 213, 225),
+            NotifBg     = Color3.fromRGB(21, 21, 26),
+        },
+        Light = {
+            Background  = Color3.fromRGB(246, 246, 248),
+            Surface     = Color3.fromRGB(255, 255, 255),
+            SurfaceAlt  = Color3.fromRGB(235, 235, 240),
+            Accent      = Color3.fromRGB(39, 39, 46),
+            AccentDim   = Color3.fromRGB(82, 82, 91),
+            Text        = Color3.fromRGB(18, 18, 22),
+            TextDim     = Color3.fromRGB(100, 100, 112),
+            ToggleOff   = Color3.fromRGB(205, 205, 214),
+            Border      = Color3.fromRGB(82, 82, 91),
+            Section     = Color3.fromRGB(39, 39, 46),
+            ScrollBar   = Color3.fromRGB(113, 113, 122),
+            NotifBg     = Color3.fromRGB(255, 255, 255),
+        },
+    },
+    Axis = {
+        Corner = 0,
+        Dark = {
+            Background  = Color3.fromRGB(8, 8, 8),
+            Surface     = Color3.fromRGB(18, 18, 18),
+            SurfaceAlt  = Color3.fromRGB(28, 28, 28),
+            Accent      = Color3.fromRGB(255, 61, 0),
+            AccentDim   = Color3.fromRGB(200, 45, 0),
+            Text        = Color3.fromRGB(255, 255, 255),
+            TextDim     = Color3.fromRGB(190, 190, 190),
+            ToggleOff   = Color3.fromRGB(60, 60, 60),
+            Border      = Color3.fromRGB(255, 255, 255),
+            Section     = Color3.fromRGB(255, 61, 0),
+            ScrollBar   = Color3.fromRGB(255, 61, 0),
+            NotifBg     = Color3.fromRGB(18, 18, 18),
+        },
+        Light = {
+            Background  = Color3.fromRGB(244, 244, 240),
+            Surface     = Color3.fromRGB(255, 255, 255),
+            SurfaceAlt  = Color3.fromRGB(233, 233, 226),
+            Accent      = Color3.fromRGB(255, 61, 0),
+            AccentDim   = Color3.fromRGB(200, 45, 0),
+            Text        = Color3.fromRGB(0, 0, 0),
+            TextDim     = Color3.fromRGB(60, 60, 56),
+            ToggleOff   = Color3.fromRGB(190, 190, 182),
+            Border      = Color3.fromRGB(0, 0, 0),
+            Section     = Color3.fromRGB(255, 61, 0),
+            ScrollBar   = Color3.fromRGB(0, 0, 0),
+            NotifBg     = Color3.fromRGB(255, 255, 255),
+        },
+    },
 }
+
+local currentVDThemeName = "NovaPay"
+local currentVDThemeMode = "Dark"
+local vdThemeFilePath = "VIOLENCE_CONFIG/ui_theme.json"
+
+local function loadSavedVDTheme()
+    pcall(function()
+        if isfile and isfile(vdThemeFilePath) and readfile then
+            local ok, data = pcall(function()
+                return game:GetService("HttpService"):JSONDecode(readfile(vdThemeFilePath))
+            end)
+            if ok and type(data) == "table" then
+                if data.theme and VDThemePresets[data.theme] then currentVDThemeName = data.theme end
+                if data.mode == "Dark" or data.mode == "Light" then currentVDThemeMode = data.mode end
+            end
+        end
+    end)
+end
+loadSavedVDTheme()
+
+local Theme = {}
+do
+    local pal = VDThemePresets[currentVDThemeName][currentVDThemeMode]
+    for k, v in pairs(pal) do Theme[k] = v end
+end
 
 local UICommunicationEvent = Instance.new("BindableEvent")
 
@@ -688,8 +715,9 @@ UICommunicationEvent.Event:Connect(function(action, ...)
 end)
 
 local WINDOW_WIDTH = 500
-local WINDOW_HEIGHT = 300
+local WINDOW_HEIGHT = 326
 local HEADER_HEIGHT = 32
+local FOOTER_HEIGHT = 26
 local LEFT_PANEL_WIDTH = 140
 
 local MainFrame = Instance.new("Frame")
@@ -777,7 +805,7 @@ RefreshBtn.Size = UDim2.new(0, 20, 0, 20)
 RefreshBtn.Position = UDim2.new(1, -50, 0.5, -10)
 RefreshBtn.BackgroundColor3 = Color3.fromRGB(50, 100, 200)
 RefreshBtn.Text = "R"
-RefreshBtn.TextColor3 = Theme.Text
+RefreshBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 RefreshBtn.Font = Enum.Font.GothamBold
 RefreshBtn.TextSize = 12
 Instance.new("UICorner", RefreshBtn).CornerRadius = UDim.new(0, 5)
@@ -788,14 +816,14 @@ CloseBtn.Size = UDim2.new(0, 20, 0, 20)
 CloseBtn.Position = UDim2.new(1, -26, 0.5, -10)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
 CloseBtn.Text = "X"
-CloseBtn.TextColor3 = Theme.Text
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 CloseBtn.Font = Enum.Font.GothamBold
 CloseBtn.TextSize = 12
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 5)
 Instance.new("UIStroke", CloseBtn).Color = Theme.Border
 local BodyFrame = Instance.new("Frame", MainFrame)
 BodyFrame.Name = "Body"
-BodyFrame.Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT)
+BodyFrame.Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT - FOOTER_HEIGHT)
 BodyFrame.Position = UDim2.new(0, 0, 0, HEADER_HEIGHT)
 BodyFrame.BackgroundTransparency = 1
 BodyFrame.BorderSizePixel = 0
@@ -873,6 +901,7 @@ local categories = {
     { name = "Killer", order = 5 },
     { name = "Teleport", order = 6 },
     { name = "Settings", order = 7 },
+    { name = "Contributors", order = 8 },
 }
 
 local function setCategory(catName)
@@ -940,88 +969,190 @@ local minimized = false
 local fullSize = UDim2.new(0, WINDOW_WIDTH, 0, WINDOW_HEIGHT)
 local minSize = UDim2.new(0, WINDOW_WIDTH, 0, HEADER_HEIGHT)
 
-local VDResizeHandle = Instance.new("Frame")
-VDResizeHandle.Name = "VDResizeHandle"
-VDResizeHandle.Active = true
-VDResizeHandle.Size = UDim2.new(0, 28, 0, 28)
-VDResizeHandle.Position = UDim2.new(1, -32, 1, -32)
-VDResizeHandle.BackgroundTransparency = 0.1
-VDResizeHandle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-VDResizeHandle.ZIndex = 100
-VDResizeHandle.Parent = MainFrame
+local applyVDResizeTheme
+do
+    local Footer = Instance.new("Frame", MainFrame)
+    Footer.Name = "Footer"
+    Footer.Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT)
+    Footer.Position = UDim2.new(0, 0, 1, -FOOTER_HEIGHT)
+    Footer.BackgroundColor3 = Theme.Surface
+    Footer.BorderSizePixel = 0
+    Footer.Active = true
+    Footer.ZIndex = 90
+    local footerCorner = Instance.new("UICorner", Footer)
+    footerCorner.CornerRadius = UDim.new(0, 12)
 
-local vdRhCorner = Instance.new("UICorner")
-vdRhCorner.CornerRadius = UDim.new(0, 6)
-vdRhCorner.Parent = VDResizeHandle
+    local fFix = Instance.new("Frame", Footer)
+    fFix.Name = "FooterTopFix"
+    fFix.Size = UDim2.new(1, 0, 0, 12)
+    fFix.Position = UDim2.new(0, 0, 0, 0)
+    fFix.BackgroundColor3 = Theme.Surface
+    fFix.BorderSizePixel = 0
+    fFix.ZIndex = 90
 
-local VDResizeIcon = Instance.new("ImageLabel")
-VDResizeIcon.Size = UDim2.new(1, -8, 1, -8)
-VDResizeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-VDResizeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-VDResizeIcon.BackgroundTransparency = 1
-VDResizeIcon.ZIndex = 101
-VDResizeIcon.Parent = VDResizeHandle
+    local footerDivider = Instance.new("Frame", Footer)
+    footerDivider.Name = "FooterDivider"
+    footerDivider.Size = UDim2.new(1, 0, 0, 1)
+    footerDivider.Position = UDim2.new(0, 0, 0, 0)
+    footerDivider.BackgroundColor3 = Theme.Accent
+    footerDivider.BackgroundTransparency = 0.5
+    footerDivider.BorderSizePixel = 0
+    footerDivider.ZIndex = 91
 
-local VDFallbackIcon = Instance.new("TextLabel")
-VDFallbackIcon.Size = UDim2.new(1, 0, 1, 0)
-VDFallbackIcon.BackgroundTransparency = 1
-VDFallbackIcon.Text = "â¤¡"
-VDFallbackIcon.TextColor3 = Color3.fromRGB(150, 150, 150)
-VDFallbackIcon.TextSize = 20
-VDFallbackIcon.Font = Enum.Font.GothamBold
-VDFallbackIcon.Parent = VDResizeHandle
+    local footerStatus = Instance.new("TextLabel", Footer)
+    footerStatus.Name = "FooterStatus"
+    footerStatus.Size = UDim2.new(1, -36, 1, 0)
+    footerStatus.Position = UDim2.new(0, 10, 0, 0)
+    footerStatus.BackgroundTransparency = 1
+    footerStatus.Font = Enum.Font.Gotham
+    footerStatus.TextSize = 10
+    footerStatus.TextColor3 = Theme.TextDim
+    footerStatus.TextXAlignment = Enum.TextXAlignment.Left
+    footerStatus.Text = string.format("%dx%d  •  [: Hide UI  •  ]: Hide Logo  •  2x Resize: Reset", WINDOW_WIDTH, WINDOW_HEIGHT)
+    footerStatus.ZIndex = 92
 
-task.spawn(function()
-    local ok, data = pcall(function() return game:HttpGet("https://files.catbox.moe/xw1ggt.webp") end)
-    if ok and data and type(writefile) == "function" then
-        local fileName = "pixecute_vd_resize.png"
-        pcall(function() writefile(fileName, data) end)
-        local getasset = (typeof(getcustomasset) == "function" and getcustomasset)
-            or (typeof(getsynasset) == "function" and getsynasset)
-        if getasset then
-            local assetPath = getasset(fileName)
-            if assetPath and assetPath ~= "" then
-                VDResizeIcon.Image = assetPath
-                VDFallbackIcon.Visible = false
-            end
+    local DEFAULT_W, DEFAULT_H = WINDOW_WIDTH, WINDOW_HEIGHT
+
+    local VDResizeHandle = Instance.new("TextButton")
+    VDResizeHandle.Name = "VDResizeHandle"
+    VDResizeHandle.Text = ""
+    VDResizeHandle.AutoButtonColor = false
+    VDResizeHandle.Active = true
+    VDResizeHandle.Selectable = false
+    VDResizeHandle.AnchorPoint = Vector2.new(1, 0.5)
+    VDResizeHandle.Size = UDim2.new(0, 20, 0, 20)
+    VDResizeHandle.Position = UDim2.new(1, -6, 0.5, 0)
+    VDResizeHandle.BackgroundTransparency = 0
+    VDResizeHandle.BackgroundColor3 = Theme.SurfaceAlt
+    VDResizeHandle.BorderSizePixel = 0
+    VDResizeHandle.ZIndex = 100
+    VDResizeHandle.Parent = Footer
+
+    local vdRhCorner = Instance.new("UICorner")
+    vdRhCorner.CornerRadius = UDim.new(0, 5)
+    vdRhCorner.Parent = VDResizeHandle
+
+    local vdRhStroke = Instance.new("UIStroke")
+    vdRhStroke.Color = Theme.Border
+    vdRhStroke.Thickness = 1
+    vdRhStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    vdRhStroke.Parent = VDResizeHandle
+
+    local vdGripLines = {}
+    local vdGripSpecs = {
+        { size = UDim2.new(0, 12, 0, 2), pos = UDim2.new(0.5, -2, 0.5, -2) },
+        { size = UDim2.new(0, 8, 0, 2),  pos = UDim2.new(0.5, 1, 0.5, 1) },
+        { size = UDim2.new(0, 4, 0, 2),  pos = UDim2.new(0.5, 4, 0.5, 4) },
+    }
+    for _, spec in ipairs(vdGripSpecs) do
+        local line = Instance.new("Frame")
+        line.Size = spec.size
+        line.Position = spec.pos
+        line.AnchorPoint = Vector2.new(0.5, 0.5)
+        line.Rotation = -45
+        line.BackgroundColor3 = Theme.TextDim
+        line.BorderSizePixel = 0
+        line.Active = false
+        line.ZIndex = 101
+        line.Parent = VDResizeHandle
+        table.insert(vdGripLines, line)
+    end
+
+    local vdResizing = false
+    local vdHoveringResize = false
+    local vdResizeStartMouse = nil
+    local vdResizeStartSize = nil
+    local vdRsConnection = nil
+    local vdEndConnection = nil
+
+    local function updateVDResizeVisual()
+        local isHot = vdResizing or vdHoveringResize
+        VDResizeHandle.BackgroundColor3 = isHot and Theme.Accent or Theme.SurfaceAlt
+        vdRhStroke.Color = isHot and Theme.Accent or Theme.Border
+        local gripCol = isHot and Color3.fromRGB(255, 255, 255) or Theme.TextDim
+        if isHot and currentVDThemeName == "Luminary" and currentVDThemeMode == "Dark" then
+            gripCol = Theme.Background
+        end
+        for _, line in ipairs(vdGripLines) do
+            line.BackgroundColor3 = gripCol
         end
     end
-end)
 
-local vdResizing = false
-local vdResizeStartMouse = nil
-local vdResizeStartSize = nil
-local vdRsConnection = nil
-
-VDResizeHandle.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        vdResizing = true
-        vdResizeStartMouse = UserInputService:GetMouseLocation()
-        vdResizeStartSize = MainFrame.Size
-        
-        if vdRsConnection then vdRsConnection:Disconnect() end
-        vdRsConnection = RunService.RenderStepped:Connect(function()
-            local currentMouse = UserInputService:GetMouseLocation()
-            local delta = currentMouse - vdResizeStartMouse
-            local newWidth = math.max(400, vdResizeStartSize.X.Offset + delta.X)
-            local newHeight = math.max(250, vdResizeStartSize.Y.Offset + delta.Y)
-            MainFrame.Size = UDim2.new(0, newWidth, 0, newHeight)
-            WINDOW_WIDTH = newWidth
-            WINDOW_HEIGHT = newHeight
-            fullSize = UDim2.new(0, WINDOW_WIDTH, 0, WINDOW_HEIGHT)
-            minSize = UDim2.new(0, WINDOW_WIDTH, 0, HEADER_HEIGHT)
-        end)
-        
-        local releaseConn
-        releaseConn = input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                vdResizing = false
-                if vdRsConnection then vdRsConnection:Disconnect() vdRsConnection = nil end
-                if releaseConn then releaseConn:Disconnect() end
-            end
-        end)
+    function applyVDResizeTheme(cornerPx)
+        Footer.BackgroundColor3 = Theme.Surface
+        fFix.BackgroundColor3 = Theme.Surface
+        footerCorner.CornerRadius = UDim.new(0, cornerPx == 0 and 0 or 12)
+        footerDivider.BackgroundColor3 = Theme.Accent
+        footerStatus.TextColor3 = Theme.TextDim
+        vdRhCorner.CornerRadius = UDim.new(0, cornerPx == 0 and 0 or 5)
+        updateVDResizeVisual()
     end
-end)
+
+    local function updateFooterSizeText()
+        footerStatus.Text = string.format("%dx%d  •  [: Hide UI  •  ]: Hide Logo  •  2x Resize: Reset", WINDOW_WIDTH, WINDOW_HEIGHT)
+    end
+
+    local function stopVDResize()
+        vdResizing = false
+        if vdRsConnection then vdRsConnection:Disconnect() vdRsConnection = nil end
+        if vdEndConnection then vdEndConnection:Disconnect() vdEndConnection = nil end
+        updateVDResizeVisual()
+    end
+
+    VDResizeHandle.MouseEnter:Connect(function()
+        vdHoveringResize = true
+        updateVDResizeVisual()
+    end)
+
+    VDResizeHandle.MouseLeave:Connect(function()
+        vdHoveringResize = false
+        updateVDResizeVisual()
+    end)
+
+    local lastResizeClick = 0
+    VDResizeHandle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            local now = tick()
+            if now - lastResizeClick < 0.3 then
+                lastResizeClick = 0
+                WINDOW_WIDTH = DEFAULT_W
+                WINDOW_HEIGHT = DEFAULT_H
+                MainFrame.Size = UDim2.new(0, WINDOW_WIDTH, 0, WINDOW_HEIGHT)
+                fullSize = UDim2.new(0, WINDOW_WIDTH, 0, WINDOW_HEIGHT)
+                minSize = UDim2.new(0, WINDOW_WIDTH, 0, HEADER_HEIGHT)
+                updateFooterSizeText()
+                return
+            end
+            lastResizeClick = now
+
+            vdResizing = true
+            vdResizeStartMouse = UserInputService:GetMouseLocation()
+            vdResizeStartSize = MainFrame.Size
+            updateVDResizeVisual()
+
+            if vdRsConnection then vdRsConnection:Disconnect() end
+            vdRsConnection = RunService.RenderStepped:Connect(function()
+                local currentMouse = UserInputService:GetMouseLocation()
+                local delta = currentMouse - vdResizeStartMouse
+                local newWidth = math.max(400, vdResizeStartSize.X.Offset + delta.X)
+                local newHeight = math.max(250 + FOOTER_HEIGHT, vdResizeStartSize.Y.Offset + delta.Y)
+                MainFrame.Size = UDim2.new(0, newWidth, 0, newHeight)
+                WINDOW_WIDTH = newWidth
+                WINDOW_HEIGHT = newHeight
+                fullSize = UDim2.new(0, WINDOW_WIDTH, 0, WINDOW_HEIGHT)
+                minSize = UDim2.new(0, WINDOW_WIDTH, 0, HEADER_HEIGHT)
+                updateFooterSizeText()
+            end)
+
+            if vdEndConnection then vdEndConnection:Disconnect() end
+            vdEndConnection = UserInputService.InputEnded:Connect(function(endInput)
+                if endInput == input or endInput.UserInputType == Enum.UserInputType.MouseButton1 or endInput.UserInputType == Enum.UserInputType.Touch then
+                    stopVDResize()
+                end
+            end)
+        end
+    end)
+end
 
 local VDMiniFrame = Instance.new("ImageButton")
 VDMiniFrame.Size = UDim2.new(0, 45, 0, 45)
@@ -1065,11 +1196,12 @@ end
 
 VDMiniFrame.MouseButton1Click:Connect(toggleViolenceUI)
 
-UserInputService.InputBegan:Connect(function(input, processed)
+local uiShortcutConn
+uiShortcutConn = UserInputService.InputBegan:Connect(function(input, processed)
     if not processed and not UserInputService:GetFocusedTextBox() then
-        if input.KeyCode == Enum.KeyCode.RightAlt then
+        if input.KeyCode == Enum.KeyCode.LeftBracket then
             toggleViolenceUI()
-        elseif input.KeyCode == Enum.KeyCode.V and ScreenGui.Enabled then
+        elseif input.KeyCode == Enum.KeyCode.RightBracket and ScreenGui and ScreenGui.Parent and ScreenGui.Enabled then
             VDMiniFrame.Visible = not VDMiniFrame.Visible
         end
     end
@@ -1395,7 +1527,6 @@ local ESPConfig = {
     WindowESP = false,
     GateESP = false,
     ShowDistance = true,
-    ShowClosestHookOnly = false,
     MaxDistance = math.huge,
 }
 
@@ -1773,9 +1904,6 @@ local function refreshObjectESP()
     clearObjectESPByTag("GateESP")
     clearObjectESPByTag("ZombieESP")
 
-    local myRoot = LocalPlayer.Character and getRoot(LocalPlayer.Character)
-    local closestHook, closestDist = nil, math.huge
-    
     local mapFolder = workspace:FindFirstChild("Map") or workspace:FindFirstChild("MapLighting")
     local rootArea = mapFolder or workspace
 
@@ -1795,22 +1923,12 @@ local function refreshObjectESP()
         if obj:IsA("Model") then
             local name = obj.Name
             
-            if ESPConfig.ShowClosestHookOnly and ESPConfig.HookESP and name == "Hook" then
-                local p = obj:FindFirstChild("Main") or obj:FindFirstChildWhichIsA("BasePart")
-                if p and myRoot then
-                    local d = (myRoot.Position - p.Position).Magnitude
-                    if d < closestDist then closestDist = d; closestHook = obj end
-                end
-            end
-            
             if name == "Generator" and ESPConfig.GeneratorESP then
                 if obj:FindFirstChild("Main") or obj:FindFirstChildWhichIsA("BasePart") then
                     createObjectESP("GeneratorESP", obj, "Generator", ESPColors.Generator, true)
                 end
             elseif name == "Hook" and ESPConfig.HookESP then
-                if not ESPConfig.ShowClosestHookOnly then
-                    createObjectESP("HookESP", obj, "Hook", ESPColors.Hook, false)
-                end
+                createObjectESP("HookESP", obj, "Hook", ESPColors.Hook, false)
             elseif string.lower(name) == "newpallet" and obj.Parent and string.lower(obj.Parent.Name) == "pallets" and Workspace:FindFirstChild("Map") and obj:IsDescendantOf(Workspace.Map) and ESPConfig.PalletESP then
                 createObjectESP("PalletESP", obj, "Pallet", ESPColors.Pallet, false)
             elseif string.find(string.lower(name), "trap", 1, true) and (obj:IsA("Model") or obj:IsA("BasePart")) and ESPConfig.TrapESP then
@@ -1831,10 +1949,6 @@ local function refreshObjectESP()
                 createObjectESP("ZombieESP", obj, dName, Color3.fromRGB(128, 0, 128), true)
             end
         end
-    end
-    
-    if ESPConfig.ShowClosestHookOnly and ESPConfig.HookESP and closestHook then
-        createObjectESP("HookESP", closestHook, "CLOSEST HOOK", ESPColors.Hook, false)
     end
 end
 
@@ -1933,17 +2047,6 @@ end)
 MakeToggle("ZombieESP", "Zombie ESP", function(val)
     ESPConfig.ZombieESP = val
     if val then refreshObjectESP() else clearObjectESPByTag("ZombieESP") end
-end)
-
-MakeSection("ESP SETTINGS")
-
-
-MakeToggle("ClosestHook", "Show Only Closest Hook", function(val)
-    ESPConfig.ShowClosestHookOnly = val
-    if ESPConfig.HookESP then
-        clearObjectESPByTag("HookESP")
-        refreshObjectESP()
-    end
 end)
 
 activeCategoryName = "Auto Features"
@@ -2154,35 +2257,17 @@ end
 
 activeCategoryName = "Auto Features"
 
-MakeToggle("AutoGen", "Auto Perfect Skill Check", function(val)
+MakeToggle("AutoGen", "Perfect Skill Check", function(val)
     getgenv().AutoPerfectActive = val
     if val and getgenv().InitializeAutoPerfect then
         getgenv().InitializeAutoPerfect()
     end
 end)
 
-MakeToggle("AntiFailGen", "Anti-Fail Generator", function(val)
-    getgenv().AntiFailGenActive = val
-end)
-
-MakeToggle("VDSpeedBoost", "Speed Boost (Violence)", function(val)
-    getgenv().SpeedBoostActive = val
-    if type(speedTrailOn) == "boolean" and speedTrailOn then
-        if val then
-            if type(addSelendang) == "function" and LocalPlayer and LocalPlayer.Character then addSelendang(LocalPlayer.Character) end
-        else
-            if type(speedOn) == "boolean" and not speedOn and type(removeSelendang) == "function" then removeSelendang() end
-        end
-    end
-end)
-
-MakeSlider("Speed Boost Value (Studs)", 0.000, 0.100, getgenv().SpeedBoostMultiplier or 0.03, function(val)
-    getgenv().SpeedBoostMultiplier = val
-end, 3)
-
 local originalHealRemotes = {}
 
-MakeToggle("AntiFailHeal", "Anti-Fail Healing", function(val)
+MakeToggle("AntiFailGen", "Anti-Fail Skill Check", function(val)
+    getgenv().AntiFailGenActive = val
     pcall(function()
         local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
         if remotes then
@@ -2202,7 +2287,6 @@ MakeToggle("AntiFailHeal", "Anti-Fail Healing", function(val)
                         end
                     end
                 else
-                    
                     for n, r in pairs(originalHealRemotes) do
                         local dummy = heal:FindFirstChild(n)
                         if dummy and dummy:GetAttribute("IsDummy") then
@@ -2218,6 +2302,21 @@ MakeToggle("AntiFailHeal", "Anti-Fail Healing", function(val)
         end
     end)
 end)
+
+MakeToggle("VDSpeedBoost", "Speed Boost (Violence)", function(val)
+    getgenv().SpeedBoostActive = val
+    if type(speedTrailOn) == "boolean" and speedTrailOn then
+        if val then
+            if type(addSelendang) == "function" and LocalPlayer and LocalPlayer.Character then addSelendang(LocalPlayer.Character) end
+        else
+            if type(speedOn) == "boolean" and not speedOn and type(removeSelendang) == "function" then removeSelendang() end
+        end
+    end
+end)
+
+MakeSlider("Speed Boost Value (Studs)", 0.000, 0.100, getgenv().SpeedBoostMultiplier or 0.03, function(val)
+    getgenv().SpeedBoostMultiplier = val
+end, 3)
 
 getgenv().AntiFallActive = getgenv().AntiFallActive or false
 local originalFallRemote = nil
@@ -2289,187 +2388,12 @@ task.spawn(function()
     end
 end)
 
-activeCategoryName = "Survivor"
-MakeSection("SURVIVOR COMBAT")
-
 local aimbotActive = false
-local fovCircle = nil
 local crosshairDot = nil
 local camera = workspace.CurrentCamera
-local userInputService = game:GetService("UserInputService")
-local runService = game:GetService("RunService")
-
-_G.AimbotTargetType = "Killer"
-_G.AimbotSurvivorName = ""
-
-MakeToggle("AimbotToggle", "Aimbot", function(val)
-    aimbotActive = val
-    if val then
-        if not _G.VDAimbotClick then
-            _G.VDAimbotClick = userInputService.InputBegan:Connect(function(input, gp)
-                if gp then return end
-                if aimbotActive and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-                    local char = LocalPlayer.Character
-                    if not char then return end
-                    
-                    local hrp = char:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        local isNearGen = false
-                        local mapFolder = workspace:FindFirstChild("Map") or workspace:FindFirstChild("MapLighting")
-                        local rootArea = mapFolder or workspace
-                        for _, obj in ipairs(rootArea:GetDescendants()) do
-                            if obj.Name == "Generator" and obj:IsA("Model") then
-                                local part = obj:FindFirstChild("Main") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
-                                if part then
-                                    if (part.Position - hrp.Position).Magnitude < 10 then
-                                        isNearGen = true
-                                        break
-                                    end
-                                end
-                            end
-                        end
-                        if isNearGen then return end
-                    end
-                    
-                    local gun = char:FindFirstChild("Twist of Fate") 
-                        or LocalPlayer.Backpack:FindFirstChild("Twist of Fate")
-                        
-                    local skinGun = char:FindFirstChild("EmperorGun") 
-                        or char:FindFirstChild("Emperor") 
-                        or char:FindFirstChild("Awp")
-                        or (char:FindFirstChild("Right Arm") and (char["Right Arm"]:FindFirstChild("EmperorGun") or char["Right Arm"]:FindFirstChild("Emperor") or char["Right Arm"]:FindFirstChild("Awp")))
-
-                    if not gun and skinGun then
-                        local dummy = Instance.new("Tool")
-                        dummy.Name = "Twist of Fate"
-                        pcall(function() dummy.Parent = char end)
-                        gun = dummy
-                    end
-                    
-                    if not gun then
-                        gun = char:FindFirstChildWhichIsA("Tool") or LocalPlayer.Backpack:FindFirstChildWhichIsA("Tool")
-                    end
-
-                    if gun and (gun.Name == "Twist of Fate" or gun:FindFirstChild("Handle") or skinGun) then
-                        local remote = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-                        if remote and remote:FindFirstChild("Items") and remote.Items:FindFirstChild("Twist of Fate") then
-                            local twistObj = remote.Items["Twist of Fate"]
-                            local fireRemote = twistObj:FindFirstChild("Fire") or twistObj:FindFirstChild("VisualizeBullet")
-                            if fireRemote then
-                                print("[CIT DEBUG] Aimbot Click Triggered. Tool:", tostring(gun), "Remote:", tostring(fireRemote.Name))
-                                local success, err = pcall(function()
-                                    local pcallSuccess = pcall(function()
-                                        local char = game:GetService("Players").LocalPlayer.Character
-                                        if char then
-                                            local tof = char:FindFirstChild("Twist of Fate")
-                                            if tof then
-                                                local rArm = tof:FindFirstChild("Right Arm")
-                                                if rArm and rArm:FindFirstChild("gun") then
-                                                    local args = {
-                                                        [1] = rArm.gun,
-                                                        [2] = Vector3.new(0, 0, 0)
-                                                    }
-                                                    local items = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes") and game:GetService("ReplicatedStorage").Remotes:FindFirstChild("Items")
-                                                    if items then
-                                                        local targetRemote = items:GetChildren()[4]
-                                                        if targetRemote and targetRemote:FindFirstChild("Fire") then
-                                                            targetRemote.Fire:FireServer(unpack(args))
-                                                            return -- Prevent firing the old one if this succeeds
-                                                        end
-                                                    end
-                                                end
-                                            end
-                                        end
-                                        error("Fallback")
-                                    end)
-
-                                    if not pcallSuccess then
-                                        fireRemote:FireServer(gun, Vector3.new(0,0,0))
-                                    end
-                                end)
-                                if not success then
-                                    warn("[CIT DEBUG] Aimbot FireServer failed:", err)
-                                end
-                            else
-                                warn("[CIT DEBUG] Aimbot Fire Remote not found!")
-                            end
-                        else
-                            warn("[CIT DEBUG] Twist of Fate folder not found in Remotes!")
-                        end
-                    end
-                end
-            end)
-        end
-        if not _G.VDAimbotLoop then
-            _G.VDAimbotLoop = runService.RenderStepped:Connect(function()
-                if aimbotActive then
-                    local char = LocalPlayer.Character
-                    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
-                    local myPos = char.HumanoidRootPart.Position
-                    local cam = workspace.CurrentCamera
-                    local closestPlayer = nil
-                    local shortestDistance = math.huge
-                    for _, p in ipairs(Players:GetPlayers()) do
-                        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
-                            if p:GetAttribute("Role") == "Killer" then
-                                local pos = p.Character.HumanoidRootPart.Position
-                                local dist = (pos - myPos).Magnitude
-                                if dist < shortestDistance then
-                                    shortestDistance = dist
-                                    closestPlayer = p
-                                end
-                            end
-                        end
-                    end
-                    if closestPlayer and closestPlayer.Character and closestPlayer.Character:FindFirstChild("HumanoidRootPart") then
-                        local targetPos = closestPlayer.Character.HumanoidRootPart.Position
-                        local currentCFrame = cam.CFrame
-                        local newCFrame = CFrame.new(currentCFrame.Position, targetPos)
-                        cam.CFrame = currentCFrame:Lerp(newCFrame, 0.15)
-                    end
-                end
-            end)
-        end
-    else
-        if _G.VDAimbotLoop then
-            _G.VDAimbotLoop:Disconnect()
-            _G.VDAimbotLoop = nil
-        end
-        if _G.VDAimbotClick then
-            _G.VDAimbotClick:Disconnect()
-            _G.VDAimbotClick = nil
-        end
-    end
-end)
 
 activeCategoryName = "Visual"
-MakeSection("CROSSHAIR & HITBOX")
-
-local hitboxActive = false
-MakeToggle("HitboxToggle", "Expand Hitboxes", function(val)
-    hitboxActive = val
-    if not _G.VDHitboxLoop then
-        _G.VDHitboxLoop = runService.Heartbeat:Connect(function()
-            for _, player in ipairs(Players:GetPlayers()) do
-                if player ~= LocalPlayer and player.Character then
-                    local hrp = player.Character:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        if hitboxActive then
-                            hrp.Size = Vector3.new(15, 15, 15)
-                            hrp.Transparency = 0.8
-                            hrp.BrickColor = BrickColor.new("Bright red")
-                            hrp.Material = Enum.Material.Neon
-                            hrp.CanCollide = false
-                        else
-                            hrp.Size = Vector3.new(2, 2, 1)
-                            hrp.Transparency = 1
-                        end
-                    end
-                end
-            end
-        end)
-    end
-end)
+MakeSection("CROSSHAIR")
 
 local crosshairOffsetX = 0
 local crosshairOffsetY = -20
@@ -2479,7 +2403,6 @@ MakeToggle("CrosshairToggle", "External Crosshair", function(val)
     if val then
         if not crosshairDot then
             local cg = Instance.new("ScreenGui")
-            uiProjectParent = cg
             cg.Name = "ViolenceDistrictCrosshair"
             cg.ResetOnSpawn = false
             pcall(function() cg.Parent = game:GetService("CoreGui") end)
@@ -3069,6 +2992,7 @@ if hookfunction and checkcaller then
                                         end
                                     end
                                 end
+                                if closestPlayer and closestPlayer.Character then
                                     local targetPart = closestPlayer.Character:FindFirstChild("HumanoidRootPart")
                                     if targetPart then
                                         local targetPos = targetPart.Position
@@ -3082,6 +3006,7 @@ if hookfunction and checkcaller then
                                         
                                         return oldFireServer(self, unpack(args))
                                     end
+                                end
                             end
                         end
                     end
@@ -3466,48 +3391,6 @@ task.spawn(function()
     end
 end)
 
-MakeToggle("AutoLeave", "Auto Leave Generator", function(val)
-    _G.VDAutoLeave = val
-    if val then
-        task.spawn(function()
-            while _G.VDAutoLeave do
-                task.wait(0.3)
-                local root = LocalPlayer.Character and getRoot(LocalPlayer.Character)
-                if root then
-                    for _, p in ipairs(Players:GetPlayers()) do
-                        if p ~= LocalPlayer and p.Character then
-                            local role = p:GetAttribute("Role")
-                            if role == "Killer" then
-                                local kRoot = getRoot(p.Character)
-                                if kRoot then
-                                    local dist = (root.Position - kRoot.Position).Magnitude
-                                    if dist < 30 then
-                                        local s, err = pcall(function()
-                                            local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-                                            if remotes then
-                                                local gen = remotes:FindFirstChild("Generator")
-                                                if gen then
-                                                    local leave = gen:FindFirstChild("LeaveGenerator")
-                                                    if leave then 
-                                                        leave:FireServer()
-                                                        task.wait(1) 
-                                                    end
-                                                end
-                                            end
-                                        end)
-                                        if not s then LogVDError("Auto Leave", err) end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-    end
-end)
-
-
 activeCategoryName = "Visual"
 MakeSection("VISUAL")
 
@@ -3523,9 +3406,274 @@ MakeToggle("Fullbright", "Fullbright", function(val)
     end
 end)
 
-MakeToggle("VisualAntiLag", "Anti Lag (Extreme)", function(val)
-    if toggleAntiLag then
-        toggleAntiLag(val)
+-- Rebuilt Anti-Lag (FPS Boost): Lightweight, Event-Driven, Safe for Gameplay Visibility
+local vdAntiLagActive = false
+local vdAntiLagConns = {}
+local vdAntiLagSaved = {
+    lighting = nil,
+    terrain = nil,
+    postEffects = {},
+    particles = {},
+    parts = {},
+    hudGuis = {},
+    cloths = {},
+}
+
+local function vdOptimizeInstance(inst)
+    if not vdAntiLagActive or not inst then return end
+    if inst:IsA("BasePart") then
+        if vdAntiLagSaved.parts[inst] == nil then
+            vdAntiLagSaved.parts[inst] = {
+                CastShadow = inst.CastShadow,
+                Reflectance = inst.Reflectance,
+            }
+        end
+        pcall(function()
+            inst.CastShadow = false
+            inst.Reflectance = 0
+            if inst:IsA("MeshPart") then
+                pcall(function() inst.RenderFidelity = Enum.RenderFidelity.Performance end)
+            end
+        end)
+    elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Smoke") or inst:IsA("Fire") or inst:IsA("Sparkles") or inst:IsA("Beam") then
+        if vdAntiLagSaved.particles[inst] == nil then
+            vdAntiLagSaved.particles[inst] = inst.Enabled
+        end
+        pcall(function() inst.Enabled = false end)
+    elseif inst:IsA("Clothing") then
+        -- Leave Clothing intact so character models stay recognizable
+    elseif inst:IsA("SpringConstraint") or inst:IsA("BallSocketConstraint") or inst:IsA("RopeConstraint") then
+        local nm = string.lower(inst.Name)
+        if string.find(nm, "cloth", 1, true) or string.find(nm, "ragdoll", 1, true) or string.find(nm, "cape", 1, true) or string.find(nm, "skirt", 1, true) then
+            if vdAntiLagSaved.cloths[inst] == nil then
+                vdAntiLagSaved.cloths[inst] = inst.Enabled
+            end
+            pcall(function() inst.Enabled = false end)
+        end
+    end
+end
+
+local function vdSetHudOverlays(disable)
+    local pgui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if not pgui then return end
+    local overlayKeywords = {"filmgrain", "film grain", "grain", "blood", "vignette", "bloodhud", "bloodoverlay"}
+    for _, obj in ipairs(pgui:GetDescendants()) do
+        local nm = string.lower(obj.Name)
+        local isOverlay = false
+        for _, kw in ipairs(overlayKeywords) do
+            if string.find(nm, kw, 1, true) then
+                isOverlay = true
+                break
+            end
+        end
+        if isOverlay and (obj:IsA("GuiObject") or obj:IsA("ScreenGui")) then
+            if disable then
+                if vdAntiLagSaved.hudGuis[obj] == nil then
+                    if obj:IsA("ScreenGui") then
+                        vdAntiLagSaved.hudGuis[obj] = obj.Enabled
+                    else
+                        vdAntiLagSaved.hudGuis[obj] = obj.Visible
+                    end
+                end
+                pcall(function()
+                    if obj:IsA("ScreenGui") then obj.Enabled = false else obj.Visible = false end
+                end)
+            else
+                local orig = vdAntiLagSaved.hudGuis[obj]
+                if orig ~= nil then
+                    pcall(function()
+                        if obj:IsA("ScreenGui") then obj.Enabled = orig else obj.Visible = orig end
+                    end)
+                end
+            end
+        end
+    end
+    -- Also toggle common game settings attributes / values if present
+    for _, container in ipairs({LocalPlayer, pgui}) do
+        if container then
+            for _, settingName in ipairs({"FilmGrain", "Film Grain", "BloodOnHUD", "BloodHUD", "ClothRagdoll", "ClothPhysics"}) do
+                pcall(function()
+                    if disable then
+                        if container:GetAttribute(settingName) == true then
+                            container:SetAttribute(settingName, false)
+                        end
+                        local child = container:FindFirstChild(settingName, true)
+                        if child and child:IsA("BoolValue") and child.Value == true then
+                            child.Value = false
+                        end
+                    end
+                end)
+            end
+        end
+    end
+end
+
+local function applyVDAntiLag()
+    vdAntiLagActive = true
+    local l = game:GetService("Lighting")
+    local t = workspace.Terrain
+
+    if not vdAntiLagSaved.lighting then
+        vdAntiLagSaved.lighting = {
+            GlobalShadows = l.GlobalShadows,
+            EnvironmentDiffuseScale = l.EnvironmentDiffuseScale,
+            EnvironmentSpecularScale = l.EnvironmentSpecularScale,
+            FogEnd = l.FogEnd,
+        }
+    end
+    -- Remove dynamic shadows & enable light graphics without darkening the map
+    pcall(function()
+        l.GlobalShadows = false
+        l.EnvironmentDiffuseScale = 0.5
+        l.EnvironmentSpecularScale = 0
+        pcall(function() sethiddenproperty(l, "Technology", Enum.Technology.Compatibility) end)
+    end)
+
+    for _, v in ipairs(l:GetDescendants()) do
+        if v:IsA("PostEffect") or v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("DepthOfFieldEffect") then
+            if vdAntiLagSaved.postEffects[v] == nil then
+                vdAntiLagSaved.postEffects[v] = v.Enabled
+            end
+            pcall(function() v.Enabled = false end)
+        elseif v:IsA("Atmosphere") then
+            if vdAntiLagSaved.postEffects[v] == nil then
+                vdAntiLagSaved.postEffects[v] = v.Density
+            end
+            pcall(function() v.Density = 0 end)
+        end
+    end
+
+    if t then
+        if not vdAntiLagSaved.terrain then
+            vdAntiLagSaved.terrain = {
+                WaterWaveSize = t.WaterWaveSize,
+                WaterWaveSpeed = t.WaterWaveSpeed,
+                WaterReflectance = t.WaterReflectance,
+            }
+        end
+        pcall(function()
+            t.WaterWaveSize = 0
+            t.WaterWaveSpeed = 0
+            t.WaterReflectance = 0
+            pcall(function() sethiddenproperty(t, "Decoration", false) end)
+        end)
+    end
+
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+    end)
+
+    -- Disable Film Grain, Blood on HUD & Cloth Ragdoll settings
+    pcall(function() vdSetHudOverlays(true) end)
+
+    -- One-time lightweight chunked pass over existing workspace descendants
+    task.spawn(function()
+        local count = 0
+        for _, inst in ipairs(workspace:GetDescendants()) do
+            if not vdAntiLagActive then break end
+            vdOptimizeInstance(inst)
+            count = count + 1
+            if count % 400 == 0 then
+                task.wait()
+            end
+        end
+    end)
+
+    -- Event-driven for newly spawned objects (0 idle CPU!)
+    for _, c in ipairs(vdAntiLagConns) do pcall(function() c:Disconnect() end) end
+    vdAntiLagConns = {}
+    table.insert(vdAntiLagConns, workspace.DescendantAdded:Connect(function(inst)
+        if vdAntiLagActive then
+            vdOptimizeInstance(inst)
+        end
+    end))
+    local pgui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if pgui then
+        table.insert(vdAntiLagConns, pgui.DescendantAdded:Connect(function(inst)
+            if vdAntiLagActive then
+                local nm = string.lower(inst.Name)
+                if string.find(nm, "grain", 1, true) or string.find(nm, "blood", 1, true) or string.find(nm, "vignette", 1, true) then
+                    pcall(function()
+                        if inst:IsA("ScreenGui") then inst.Enabled = false
+                        elseif inst:IsA("GuiObject") then inst.Visible = false end
+                    end)
+                end
+            end
+        end))
+    end
+end
+
+local function resetVDAntiLag()
+    vdAntiLagActive = false
+    for _, c in ipairs(vdAntiLagConns) do pcall(function() c:Disconnect() end) end
+    vdAntiLagConns = {}
+
+    local l = game:GetService("Lighting")
+    if vdAntiLagSaved.lighting then
+        pcall(function()
+            l.GlobalShadows = vdAntiLagSaved.lighting.GlobalShadows
+            l.EnvironmentDiffuseScale = vdAntiLagSaved.lighting.EnvironmentDiffuseScale
+            l.EnvironmentSpecularScale = vdAntiLagSaved.lighting.EnvironmentSpecularScale
+            l.FogEnd = vdAntiLagSaved.lighting.FogEnd
+        end)
+        vdAntiLagSaved.lighting = nil
+    end
+    for obj, orig in pairs(vdAntiLagSaved.postEffects) do
+        if obj and obj.Parent then
+            pcall(function()
+                if obj:IsA("Atmosphere") then obj.Density = orig else obj.Enabled = orig end
+            end)
+        end
+    end
+    table.clear(vdAntiLagSaved.postEffects)
+
+    local t = workspace.Terrain
+    if t and vdAntiLagSaved.terrain then
+        pcall(function()
+            t.WaterWaveSize = vdAntiLagSaved.terrain.WaterWaveSize
+            t.WaterWaveSpeed = vdAntiLagSaved.terrain.WaterWaveSpeed
+            t.WaterReflectance = vdAntiLagSaved.terrain.WaterReflectance
+        end)
+        vdAntiLagSaved.terrain = nil
+    end
+
+    for inst, orig in pairs(vdAntiLagSaved.particles) do
+        if inst and inst.Parent then
+            pcall(function() inst.Enabled = orig end)
+        end
+    end
+    table.clear(vdAntiLagSaved.particles)
+
+    for inst, orig in pairs(vdAntiLagSaved.cloths) do
+        if inst and inst.Parent then
+            pcall(function() inst.Enabled = orig end)
+        end
+    end
+    table.clear(vdAntiLagSaved.cloths)
+
+    for inst, orig in pairs(vdAntiLagSaved.parts) do
+        if inst and inst.Parent then
+            pcall(function()
+                inst.CastShadow = orig.CastShadow
+                inst.Reflectance = orig.Reflectance
+            end)
+        end
+    end
+    table.clear(vdAntiLagSaved.parts)
+
+    pcall(function() vdSetHudOverlays(false) end)
+    table.clear(vdAntiLagSaved.hudGuis)
+
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic
+    end)
+end
+
+MakeToggle("AntiLagFPSBoost", "Anti-Lag (FPS Boost)", function(val)
+    if val then
+        applyVDAntiLag()
+    else
+        resetVDAntiLag()
     end
 end)
 
@@ -3555,216 +3703,194 @@ local function vdRefreshCharacter(keepPosition)
     end
 end
 
-MakeButton("Toggle Hardware Monitor", function()
-    if typeof(_G.ToggleFPSPingMonitor) == "function" then
-        _G.ToggleFPSPingMonitor()
-    end
-end)
-
 MakeButton("Refresh Character", function()
     task.spawn(vdRefreshCharacter, true)
 end)
 
 activeCategoryName = "Survivor"
-MakeSection("SURVIVOR & HEALING")
+MakeSection("SURVIVOR & PARRY")
 
-MakeButton("Instant Self Heal", function()
-    pcall(function()
-        local char = LocalPlayer.Character
-        if not char or not char:FindFirstChild("Humanoid") then return end
-        local hp = char.Humanoid.Health
-        if hp < 100 and hp > 0 then
-            local guid = game:GetService("HttpService"):GenerateGUID(false):upper()
-            local args = {
-                char:WaitForChild("HumanoidRootPart"),
-                true,
-                guid,
-                char
-            }
-            game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("Healing"):WaitForChild("HealEvent"):FireServer(unpack(args))
-            
-            local UIEvent = game:GetService("ReplicatedStorage"):FindFirstChild("UICommunicationEvent")
-            if UIEvent then
-                UIEvent:Fire("ShowNotification", "Healed", "Self Heal remote fired!", 2)
-            end
-        end
-    end)
+MakeToggle("AutoDagger", "Auto Dagger (Parry)", function(val)
+    autoParryActive = val
 end)
 
-MakeButton("Instant Heal Others", function()
-    pcall(function()
-        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-        if not (remotes and remotes:FindFirstChild("Healing")) then
-            UICommunicationEvent:Fire("ShowNotification", "Heal Others", "Remotes not found", 2)
+MakeSlider("Dagger Range (studs)", 5, 30, autoParryDistance or 10, function(val)
+    autoParryDistance = val
+end)
+
+task.spawn(function()
+    local lastDaggerTime = 0
+    local attackAnimIds = {
+        -- Slasher
+        ["138606330835999"] = true, -- lungeholdvm
+        ["132549827448757"] = true, -- attackvm
+        ["129626174716003"] = true, -- lungehold
+        ["113691709436161"] = true, -- attack
+        -- Stalker
+        ["137220187658475"] = false, -- swingvm (excluded)
+        ["81738387616645"]  = false, -- modeswingvm (excluded)
+        ["129895082621579"] = true, -- lungeholdvm
+        ["131407533879449"] = true, -- modelungeholdvm
+        ["117042998468241"] = true, -- lungehold
+        ["133963973694098"] = true, -- attack
+        -- Veil
+        ["84926129581106"]  = true, -- lungehold
+        ["81963230963908"]  = true, -- attack
+        ["80411309607666"]  = true, -- slash
+        ["123782306962803"] = true, -- lungeholdvm
+        ["111427918159250"] = true, -- attackvm
+        ["120621048678101"] = true, -- spearlungevm
+        -- Killer (Frenzy)
+        ["113499071528107"] = true, -- lungeholdvm
+        ["138125499040825"] = true, -- attackvm
+        ["128387952281975"] = true, -- frenzyattackvm
+        ["93902163029544"]  = true, -- lungehold
+        ["104540716539347"] = true, -- frenzylungehold
+        ["75618342544502"]  = true, -- attack
+        ["79310600168078"]  = true, -- attackfr
+        -- Hidden
+        ["73426590603915"]  = true, -- lungeholdvm
+        ["106987488279654"] = true, -- attackvm
+        ["113255068724446"] = true, -- lungehold
+        ["74968262036854"]  = true, -- attack
+        ["82666958311998"]  = true, -- attackfr
+        -- Abysswalker
+        ["106859061030976"] = true, -- lungeholdvm
+        ["109975707842369"] = true, -- attackvm
+        ["109126228335696"] = true, -- slashvm
+        ["125430111937587"] = true, -- lungehold
+        ["101636125032002"] = true, -- attack
+        ["77081789642514"]  = true, -- attack2
+        ["100014992013740"] = true, -- slash
+        -- Masked
+        ["105374834496520"] = true, -- lungehold
+        ["111920872708571"] = true, -- attack
+        ["138720291317243"] = true, -- lungeholdtony / attacktony
+        ["115244153053858"] = true, -- lungeholdcobra
+        ["130593238885843"] = true, -- attackcobra
+        ["117070354890871"] = true, -- lungeholdalex
+        ["106871536134254"] = true, -- attackalex
+        ["109402730355822"] = true, -- attackalexdone
+        -- Cure
+        ["111471189402744"] = true, -- lungeholdvm
+        ["137097981510865"] = true, -- attackvm
+        ["135002183282873"] = true, -- lungehold
+        ["121216847022485"] = true, -- attack
+        -- Butcher
+        ["81877269249538"]  = true, -- lungeholdvm
+        ["81642897917718"]  = true, -- attackvm
+        ["127417297154354"] = true, -- lungehold
+        ["83333467665074"]  = true, -- attack
+    }
+    local attackKeywords = {"attack", "lungehold", "lunge", "slash", "hit", "m1", "stab", "strike", "melee", "chop", "kill"}
+    local function isKillerAttacking(killerChar, killerHum)
+        local animator = killerHum:FindFirstChildOfClass("Animator") or killerHum
+        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+            local animId = track.Animation and tostring(track.Animation.AnimationId or "") or ""
+            local numId = string.match(animId, "%d+")
+            if numId then
+                if attackAnimIds[numId] == false then
+                    continue
+                elseif attackAnimIds[numId] == true then
+                    return true
+                end
+            end
+            local tName = string.lower(tostring(track.Name or ""))
+            local aName = string.lower(tostring((track.Animation and track.Animation.Name) or ""))
+            for _, kw in ipairs(attackKeywords) do
+                if string.find(tName, kw, 1, true) or string.find(aName, kw, 1, true) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
+    local parryRing = nil
+    local function updateParryRing(show, rootPos, radius)
+        if not show or not rootPos then
+            if parryRing then
+                pcall(function() parryRing:Destroy() end)
+                parryRing = nil
+            end
             return
         end
-        local healEv = remotes.Healing:FindFirstChild("HealEvent")
-        if not healEv then return end
-        
-        local healedCount = 0
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer and p.Team == LocalPlayer.Team and p.Character then
-                local root = p.Character:FindFirstChild("HumanoidRootPart")
-                local hum = p.Character:FindFirstChild("Humanoid")
-                if root and hum and hum.Health > 0 and hum.Health < 100 then
-                    healEv:FireServer(root, true)
-                    healedCount = healedCount + 1
-                end
-            end
+        if not parryRing or not parryRing.Parent then
+            parryRing = Instance.new("CylinderHandleAdornment")
+            parryRing.Name = "PIXECUTE_ParryRing"
+            parryRing.Adornee = Workspace.Terrain
+            parryRing.AlwaysOnTop = true
+            parryRing.ZIndex = 5
+            parryRing.Color3 = Color3.fromRGB(0, 255, 140)
+            parryRing.Transparency = 0.35
+            parryRing.Height = 0.15
+            parryRing.Parent = Workspace.Terrain
         end
-        
-        UICommunicationEvent:Fire("ShowNotification", "Heal Others", "Instantly healed " .. tostring(healedCount) .. " teammates!", 2)
-    end)
-end)
+        parryRing.Radius = radius
+        parryRing.InnerRadius = math.max(0.1, radius - 0.35)
+        parryRing.CFrame = CFrame.new(rootPos - Vector3.new(0, 2.5, 0)) * CFrame.Angles(math.rad(90), 0, 0)
+    end
 
-MakeToggle("AutoVault", "Auto Vault (Windows/Pallets)", function(val)
-    _G.VDAutoVault = val
-    if val then
-        task.spawn(function()
-            local map = workspace:FindFirstChild("Map")
-            local vaultCache = {}
-            if map then
-                local searchAreas = {map}
-                if map:FindFirstChild("Model") then table.insert(searchAreas, map.Model) end
-                if map:FindFirstChild("Models") then table.insert(searchAreas, map.Models) end
-                if map:FindFirstChild("Rooftop") then table.insert(searchAreas, map.Rooftop) end
-                
-                for _, area in ipairs(searchAreas) do
-                    for _, obj in ipairs(area:GetDescendants()) do
-                        if obj:IsA("BasePart") and (string.find(obj.Name, "VaultTrigger") or string.find(obj.Name, "PalletPointSlide")) then
-                            table.insert(vaultCache, obj)
-                        end
-                    end
+    while true do
+        task.wait(0.03)
+        if autoParryActive then
+            pcall(function()
+                local myChar = LocalPlayer.Character
+                local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+                if not myRoot or not myHum or myHum.Health <= 0 then
+                    updateParryRing(false)
+                    return
                 end
-            end
 
-            while _G.VDAutoVault do
-                task.wait(0.25)
-                pcall(function()
-                    local myChar = LocalPlayer.Character
-                    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-                    if not myRoot then return end
-                    
-                    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-                    if not remotes then return end
-                    
-                    local winRemotes = remotes:FindFirstChild("Window")
-                    local palRemotes = remotes:FindFirstChild("Pallet")
-                    
-                    for _, obj in ipairs(vaultCache) do
-                        if obj and obj.Parent then
-                            local dist = (obj.Position - myRoot.Position).Magnitude
-                            if dist < 12 then
-                                if string.find(obj.Name, "VaultTrigger") and winRemotes then
-                                    if winRemotes:FindFirstChild("VaultEvent") then winRemotes.VaultEvent:FireServer(obj, true) end
-                                    if winRemotes:FindFirstChild("VaultCompleteEventpart1") then winRemotes.VaultCompleteEventpart1:FireServer() end
-                                    if winRemotes:FindFirstChild("fastvault") then winRemotes.fastvault:FireServer(LocalPlayer) end
-                                elseif string.find(obj.Name, "PalletPointSlide") and palRemotes then
-                                    if palRemotes:FindFirstChild("PalletDropEvent") then palRemotes.PalletDropEvent:FireServer(obj) end
-                                    if palRemotes:FindFirstChild("PalletSlideEvent") then palRemotes.PalletSlideEvent:FireServer(obj, true) end
-                                    if palRemotes:FindFirstChild("PalletSlideCompleteEvent") then palRemotes.PalletSlideCompleteEvent:FireServer(obj) end
+                updateParryRing(true, myRoot.Position, autoParryDistance)
+
+                local now = os.clock()
+                if now - lastDaggerTime < 1.0 then return end
+
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and (p:GetAttribute("Role") == "Killer" or (p.Team and p.Team.Name == "Killer")) then
+                        local kChar = p.Character
+                        local kRoot = kChar and kChar:FindFirstChild("HumanoidRootPart")
+                        local kHum = kChar and kChar:FindFirstChildOfClass("Humanoid")
+                        if kRoot and kHum and kHum.Health > 0 then
+                            local dist = (kRoot.Position - myRoot.Position).Magnitude
+                            if dist <= autoParryDistance and isKillerAttacking(kChar, kHum) then
+                                local dagger = myChar:FindFirstChild("Parrying Dagger") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Parrying Dagger"))
+                                if dagger then
+                                    lastDaggerTime = now
+                                    if dagger.Parent ~= myChar then
+                                        myHum:EquipTool(dagger)
+                                        task.wait(0.03)
+                                    end
+                                    local vim = game:GetService("VirtualInputManager")
+                                    local mPos = UserInputService:GetMouseLocation()
+                                    vim:SendMouseButtonEvent(mPos.X, mPos.Y, 1, true, game, 0)
+                                    task.delay(0.05, function()
+                                        pcall(function()
+                                            local curPos = UserInputService:GetMouseLocation()
+                                            vim:SendMouseButtonEvent(curPos.X, curPos.Y, 1, false, game, 0)
+                                        end)
+                                    end)
                                 end
+                                break
                             end
                         end
                     end
-                end)
-            end
-        end)
+                end
+            end)
+        else
+            updateParryRing(false)
+        end
     end
 end)
 
 activeCategoryName = "Killer"
 MakeSection("KILLER FEATURES")
 
-MakeToggle("VeilAutoAim", "Veil Auto Aim", function(val)
-    _G.VeilAutoAim = val
-end)
-
 MakeToggle("AutoCarryFailsafe", "Auto Carry Failsafe (Killer)", function(val)
     _G.VDAutoCarryFailsafe = val
 end)
-
-local userInputService = game:GetService("UserInputService")
-
-getgenv().GetVeilAutoAimDir = function()
-    local lp = game:GetService("Players").LocalPlayer
-    local char = lp.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return nil end
-
-    local cam = workspace.CurrentCamera
-    local mouse = lp:GetMouse()
-    local mousePos = Vector2.new(mouse.X, mouse.Y)
-    
-    local closest = nil
-    local shortest = math.huge
-    for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
-        if p ~= lp and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-            local pos, onScreen = cam:WorldToViewportPoint(p.Character.HumanoidRootPart.Position)
-            if onScreen then
-                local dist = (Vector2.new(pos.X, pos.Y) - mousePos).Magnitude
-                if dist < 400 then
-                    if dist < shortest then
-                        shortest = dist
-                        closest = p
-                    end
-                end
-            end
-        end
-    end
-    
-    if closest then
-        local targetPos = closest.Character.HumanoidRootPart.Position
-        local origin = hrp.Position
-        return (targetPos - origin).Unit
-    end
-    return nil
-end
-
-MakeToggle("AutoBreakPallet", "Auto Break Pallet", function(val)
-    _G.VDAutoBreakPallet = val
-    if val then
-        task.spawn(function()
-            local map = workspace:FindFirstChild("Map")
-            local searchArea = map and map:FindFirstChild("Model") or map or workspace
-            local palletCache = {}
-            for _, obj in ipairs(searchArea:GetDescendants()) do
-                if obj:IsA("BasePart") and string.find(obj.Name, "Pallet") then
-                    table.insert(palletCache, obj)
-                end
-            end
-
-            while _G.VDAutoBreakPallet do
-                task.wait(0.25)
-                pcall(function()
-                    local myChar = LocalPlayer.Character
-                    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-                    if not myRoot then return end
-                    
-                    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-                    local jasonPallet = remotes and remotes:FindFirstChild("Pallet") and remotes.Pallet:FindFirstChild("Jason")
-                    if not jasonPallet then return end
-                    
-                    for _, obj in ipairs(palletCache) do
-                        if obj and obj.Parent then
-                            local dist = (obj.Position - myRoot.Position).Magnitude
-                            if dist < 15 then
-                                if jasonPallet:FindFirstChild("Destroy-Global") then
-                                    jasonPallet["Destroy-Global"]:FireServer(Instance.new("Part"))
-                                end
-                                if jasonPallet:FindFirstChild("PalletBreakCommit") then
-                                    jasonPallet.PalletBreakCommit:FireServer(Instance.new("Part"))
-                                end
-                            end
-                        end
-                    end
-                end)
-            end
-        end)
-    end
-end)
-
-
 
 activeCategoryName = "Teleport"
 MakeSection("TELEPORTATION")
@@ -4122,6 +4248,167 @@ MakeButton("Safe TP to Generator (Tween)", function()
 end)
 
 activeCategoryName = "Settings"
+MakeSection("THEME & APPEARANCE")
+
+do
+    local themeOrder = {"NovaPay", "Luminary", "Axis"}
+    local themeDropBtn, themeListFrame, modeBtn
+
+    local function colorEq(a, b)
+        return math.abs(a.R - b.R) < 0.01 and math.abs(a.G - b.G) < 0.01 and math.abs(a.B - b.B) < 0.01
+    end
+
+    function applyVDTheme(themeName, modeName, saveToFile)
+        if not VDThemePresets[themeName] then themeName = "NovaPay" end
+        if modeName ~= "Dark" and modeName ~= "Light" then modeName = "Dark" end
+
+        local oldTheme = {}
+        for k, v in pairs(Theme) do oldTheme[k] = v end
+
+        currentVDThemeName = themeName
+        currentVDThemeMode = modeName
+        local preset = VDThemePresets[themeName]
+        local newPal = preset[modeName]
+        for k, v in pairs(newPal) do Theme[k] = v end
+
+        local remap = {}
+        for k, oldCol in pairs(oldTheme) do
+            if newPal[k] then
+                table.insert(remap, {oldCol, newPal[k]})
+            end
+        end
+        local function mapColor(c)
+            for _, pair in ipairs(remap) do
+                if colorEq(c, pair[1]) then return pair[2] end
+            end
+            return nil
+        end
+
+        local cornerPx = preset.Corner or 8
+        for _, obj in ipairs(MainFrame:GetDescendants()) do
+            if obj:IsA("UICorner") then
+                if obj.CornerRadius.Scale == 0 then
+                    obj.CornerRadius = UDim.new(0, cornerPx == 0 and 0 or math.min(obj.CornerRadius.Offset > 0 and obj.CornerRadius.Offset or cornerPx, 12))
+                elseif cornerPx == 0 then
+                    obj.CornerRadius = UDim.new(0, 0)
+                end
+            elseif obj:IsA("UIStroke") then
+                local m = mapColor(obj.Color)
+                if m then obj.Color = m end
+            elseif obj:IsA("ScrollingFrame") then
+                obj.ScrollBarImageColor3 = Theme.ScrollBar
+            elseif obj:IsA("GuiObject") then
+                local mBg = mapColor(obj.BackgroundColor3)
+                if mBg then obj.BackgroundColor3 = mBg end
+                if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                    local mTxt = mapColor(obj.TextColor3)
+                    if mTxt then obj.TextColor3 = mTxt end
+                end
+            end
+        end
+
+        MainFrame.BackgroundColor3 = Theme.Background
+        mainStroke.Color = Theme.Border
+        local mfCorner = MainFrame:FindFirstChildOfClass("UICorner")
+        if mfCorner then mfCorner.CornerRadius = UDim.new(0, cornerPx == 0 and 0 or 12) end
+        local gCorner = glass and glass:FindFirstChildOfClass("UICorner")
+        if gCorner then gCorner.CornerRadius = UDim.new(0, cornerPx == 0 and 0 or 12) end
+        if glass then glass.BackgroundColor3 = Theme.Accent end
+        if RefreshBtn then RefreshBtn.TextColor3 = Color3.fromRGB(255, 255, 255) end
+        if CloseBtn then CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255) end
+        if applyVDResizeTheme then applyVDResizeTheme(cornerPx) end
+
+        if themeDropBtn then themeDropBtn.Text = "  Theme: " .. currentVDThemeName .. "  ▾" end
+        if modeBtn then modeBtn.Text = "  Mode: " .. currentVDThemeMode end
+        if currentCategory and setCategory then setCategory(currentCategory) end
+        if refreshVDConfigList then refreshVDConfigList() end
+
+        if saveToFile then
+            pcall(function()
+                if isfolder and makefolder and not isfolder("VIOLENCE_CONFIG") then
+                    makefolder("VIOLENCE_CONFIG")
+                end
+                if writefile then
+                    writefile(vdThemeFilePath, game:GetService("HttpService"):JSONEncode({
+                        theme = currentVDThemeName,
+                        mode = currentVDThemeMode
+                    }))
+                end
+            end)
+        end
+    end
+
+    themeDropBtn = Instance.new("TextButton", Content)
+    themeDropBtn.Size = UDim2.new(1, 0, 0, 32)
+    themeDropBtn.BackgroundColor3 = Theme.SurfaceAlt
+    themeDropBtn.Text = "  Theme: " .. currentVDThemeName .. "  ▾"
+    themeDropBtn.TextColor3 = Theme.Text
+    themeDropBtn.Font = Enum.Font.GothamBold
+    themeDropBtn.TextSize = 12
+    themeDropBtn.TextXAlignment = Enum.TextXAlignment.Left
+    themeDropBtn.LayoutOrder = nextOrder()
+    Instance.new("UICorner", themeDropBtn).CornerRadius = UDim.new(0, 6)
+    registerItem(themeDropBtn)
+
+    themeListFrame = Instance.new("Frame", Content)
+    themeListFrame.Size = UDim2.new(1, 0, 0, 0)
+    themeListFrame.AutomaticSize = Enum.AutomaticSize.Y
+    themeListFrame.BackgroundColor3 = Theme.Surface
+    themeListFrame.BorderSizePixel = 0
+    themeListFrame.Visible = false
+    themeListFrame.LayoutOrder = nextOrder()
+    Instance.new("UICorner", themeListFrame).CornerRadius = UDim.new(0, 6)
+    local tlLayout = Instance.new("UIListLayout", themeListFrame)
+    tlLayout.Padding = UDim.new(0, 3)
+    local tlPad = Instance.new("UIPadding", themeListFrame)
+    tlPad.PaddingTop = UDim.new(0, 4)
+    tlPad.PaddingBottom = UDim.new(0, 4)
+    tlPad.PaddingLeft = UDim.new(0, 6)
+    tlPad.PaddingRight = UDim.new(0, 6)
+    registerItem(themeListFrame)
+
+    for _, tName in ipairs(themeOrder) do
+        local opt = Instance.new("TextButton", themeListFrame)
+        opt.Size = UDim2.new(1, 0, 0, 26)
+        opt.BackgroundColor3 = Theme.SurfaceAlt
+        opt.Text = "  " .. tName
+        opt.TextColor3 = Theme.Text
+        opt.Font = Enum.Font.GothamMedium
+        opt.TextSize = 11
+        opt.TextXAlignment = Enum.TextXAlignment.Left
+        Instance.new("UICorner", opt).CornerRadius = UDim.new(0, 5)
+        opt.MouseButton1Click:Connect(function()
+            themeListFrame.Visible = false
+            applyVDTheme(tName, currentVDThemeMode, true)
+        end)
+    end
+
+    themeDropBtn.MouseButton1Click:Connect(function()
+        themeListFrame.Visible = not themeListFrame.Visible
+    end)
+
+    modeBtn = Instance.new("TextButton", Content)
+    modeBtn.Size = UDim2.new(1, 0, 0, 32)
+    modeBtn.BackgroundColor3 = Theme.SurfaceAlt
+    modeBtn.Text = "  Mode: " .. currentVDThemeMode
+    modeBtn.TextColor3 = Theme.Text
+    modeBtn.Font = Enum.Font.GothamBold
+    modeBtn.TextSize = 12
+    modeBtn.TextXAlignment = Enum.TextXAlignment.Left
+    modeBtn.LayoutOrder = nextOrder()
+    Instance.new("UICorner", modeBtn).CornerRadius = UDim.new(0, 6)
+    registerItem(modeBtn)
+
+    modeBtn.MouseButton1Click:Connect(function()
+        local nextMode = (currentVDThemeMode == "Dark") and "Light" or "Dark"
+        applyVDTheme(currentVDThemeName, nextMode, true)
+    end)
+
+    task.defer(function()
+        applyVDTheme(currentVDThemeName, currentVDThemeMode, false)
+    end)
+end
+
 MakeSection("CONFIG MANAGER (VIOLENCE)")
 
 local configNameBox = MakeTextBox("Config Name", "default_config")
@@ -4130,7 +4417,10 @@ local function SaveViolenceConfig()
     local name = configNameBox.GetText()
     if not name or name == "" then Notify("Config", "Please enter a config name", 2) return end
     
-    local configData = {}
+    local configData = {
+        __UITheme = currentVDThemeName,
+        __UIMode = currentVDThemeMode,
+    }
     for key, item in pairs(getgenv().ViolenceConfigRegistry) do
         if item.Obj and item.Obj.GetState then
             configData[key] = item.Obj.GetState()
@@ -4162,10 +4452,15 @@ local function LoadViolenceConfig()
             local json = readfile("VIOLENCE_CONFIG/" .. name .. ".json")
             local configData = HttpService:JSONDecode(json)
             
+            if configData.__UITheme and typeof(applyVDTheme) == "function" then
+                applyVDTheme(configData.__UITheme, configData.__UIMode or currentVDThemeMode, true)
+            end
             for key, val in pairs(configData) do
-                local item = getgenv().ViolenceConfigRegistry[key]
-                if item and item.Obj and item.Obj.SetState then
-                    item.Obj.SetState(val, false)
+                if key ~= "__UITheme" and key ~= "__UIMode" then
+                    local item = getgenv().ViolenceConfigRegistry[key]
+                    if item and item.Obj and item.Obj.SetState then
+                        item.Obj.SetState(val, false)
+                    end
                 end
             end
             Notify("Config", "Loaded config: " .. name, 2)
@@ -4306,79 +4601,6 @@ end)
 
 
 
-MakeSection("PERFORMANCE")
-
-MakeToggle("MainAntiLag", "Main Hub Anti Lag (Extreme)", function(val)
-    if toggleAntiLag then
-        toggleAntiLag(val)
-    end
-end)
-
-MakeToggle("MobileOpt", "Mobile Optimization", function(val)
-    if val then
-        Lighting.GlobalShadows = false
-        Lighting.FogEnd = 9e9
-        Lighting.ClockTime = 12 
-        Lighting.Brightness = 2
-        pcall(function() sethiddenproperty(Lighting, "Technology", 2) end)
-        
-        for _, v in ipairs(Lighting:GetDescendants()) do
-            if v:IsA("PostEffect") or v:IsA("ColorCorrectionEffect") or v:IsA("BloomEffect") or v:IsA("BlurEffect") or v:IsA("SunRaysEffect") or v:IsA("DepthOfFieldEffect") then
-                pcall(function() v.Enabled = false end)
-            elseif v:IsA("Atmosphere") then
-                pcall(function() v.Density = 0 end)
-            elseif v:IsA("Clouds") then
-                pcall(function() v.Cover = 0; v.Density = 0 end)
-            end
-        end
-        pcall(function() workspace.Terrain.Decoration = false end)
-        pcall(function() workspace.Terrain.WaterWaveSize = 0 end)
-        pcall(function() workspace.Terrain.WaterWaveSpeed = 0 end)
-        pcall(function() workspace.Terrain.WaterReflectance = 0 end)
-        pcall(function() workspace.Terrain.WaterTransparency = 1 end)
-
-        task.spawn(function()
-            local removed = 0
-            local count = 0
-            local queue = workspace:GetChildren()
-            while #queue > 0 do
-                local v = table.remove(queue, #queue)
-                for _, child in ipairs(v:GetChildren()) do
-                    table.insert(queue, child)
-                end
-                
-                count = count + 1
-                if count % 1000 == 0 then task.wait() end 
-                
-                if v:IsA("BasePart") then
-                    v.Material = Enum.Material.SmoothPlastic
-                    v.CastShadow = false 
-                    v.Reflectance = 0
-                    if v:IsA("MeshPart") then
-                        pcall(function() v.RenderFidelity = Enum.RenderFidelity.Performance end)
-                    end
-                elseif v:IsA("Decal") or v:IsA("Texture") or v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
-                    v:Destroy()
-                    removed = removed + 1
-                end
-            end
-            Notify("Performance", "Tampilan Diubah Jadi Pagi & Super Ringan!", 3)
-        end)
-    end
-end)
-
-MakeToggle("DisableShadows", "Disable Shadows", function(val)
-    Lighting.GlobalShadows = not val
-end)
-
-MakeToggle("ReduceRender", "Reduce Render Distance", function(val)
-    if val then
-        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
-    else
-        pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic end)
-    end
-end)
-
 MakeSection("SCRIPT CONTROLS")
 
 MakeLabel("Info: The 'R' button on the top right is to Refresh All ESPs when moving Maps.\nInfo: Tombol 'R' di kanan atas adalah untuk Refresh Semua ESP pada saat pindah Map.")
@@ -4462,25 +4684,61 @@ MakeButton("Unload Script", function()
 end)
 
 triggerUnload = function()
-    Notify("Script", "Unloading...", 1)
-    task.wait(0.5)
+    if getgenv().VDUnloading then return end
+    getgenv().VDUnloading = true
+    getgenv().VDUnloaded = true
+
+    Notify("Script", "Unloading & resetting features...", 1)
+
+    -- 1. Matikan semua toggle aktif via ViolenceConfigRegistry agar callback disable ikut jalan
+    if type(getgenv().ViolenceConfigRegistry) == "table" then
+        for _, entry in pairs(getgenv().ViolenceConfigRegistry) do
+            if type(entry) == "table" and entry.Type == "Toggle" and entry.Obj then
+                local ok, isOn = pcall(entry.Obj.GetState)
+                if ok and isOn then
+                    pcall(entry.Obj.SetState, false, false)
+                end
+            end
+        end
+    end
+
+    -- 2. Reset eksplisit state visual/camera/lighting/ESP/trail
+    pcall(function() if toggleFullbright then toggleFullbright(false) end end)
+    pcall(function() if toggleMaxZoom then toggleMaxZoom(false) end end)
+    pcall(function() if removeSelendang then removeSelendang() end end)
+    pcall(function() if vdAntiLagActive then resetVDAntiLag() end end)
+
     if godModeConnection then
-        godModeConnection:Disconnect()
+        pcall(function() godModeConnection:Disconnect() end)
         godModeConnection = nil
     end
-    pcall(function()
-        local c = LocalPlayer.Character
-        local h = c and c:FindFirstChildOfClass("Humanoid")
-        if h then
-            h.MaxHealth = 100
-            h.Health = 100
-        end
-    end)
+    if getgenv().VDSpeedBoostConnection then
+        pcall(function() getgenv().VDSpeedBoostConnection:Disconnect() end)
+        getgenv().VDSpeedBoostConnection = nil
+    end
+    if getgenv().SkillCheckLoggerConnection then
+        pcall(function() getgenv().SkillCheckLoggerConnection:Disconnect() end)
+        getgenv().SkillCheckLoggerConnection = nil
+    end
+    if _G.VDNoAimShiftLoop then
+        pcall(function() _G.VDNoAimShiftLoop:Disconnect() end)
+        _G.VDNoAimShiftLoop = nil
+    end
+    if uiShortcutConn then
+        pcall(function() uiShortcutConn:Disconnect() end)
+        uiShortcutConn = nil
+    end
+    if cursorRenderConn then
+        pcall(function() cursorRenderConn:Disconnect() end)
+        cursorRenderConn = nil
+    end
+
+    -- 3. Kembalikan Remote (Healing & Fall) ke kondisi asli
     pcall(function()
         local remotes = ReplicatedStorage:FindFirstChild("Remotes")
         if remotes then
             local heal = remotes:FindFirstChild("Healing")
-            if heal then
+            if heal and originalHealRemotes then
                 for name, original in pairs(originalHealRemotes) do
                     local dummy = heal:FindFirstChild(name)
                     if dummy then dummy:Destroy() end
@@ -4488,19 +4746,26 @@ triggerUnload = function()
                 end
                 table.clear(originalHealRemotes)
             end
+            local mechanics = remotes:FindFirstChild("Mechanics")
+            if mechanics and originalFallRemote and not mechanics:FindFirstChild("Fall") then
+                local orig = originalFallRemote:Clone()
+                orig.Parent = mechanics
+            end
         end
     end)
-    
-    if _G.VDAimbotLoop then _G.VDAimbotLoop:Disconnect(); _G.VDAimbotLoop = nil end
-    if _G.VDAimbotClick then _G.VDAimbotClick:Disconnect(); _G.VDAimbotClick = nil end
-    if _G.VDNoAimShiftLoop then
-        _G.VDNoAimShiftLoop:Disconnect(); _G.VDNoAimShiftLoop = nil
-        pcall(function()
-            local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-            if hum then hum.CameraOffset = Vector3.new(0, 0, 0) end
-        end)
-    end
-    
+
+    -- 4. Kembalikan properti karakter ke default
+    pcall(function()
+        local c = LocalPlayer.Character
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if h then
+            h.MaxHealth = 100
+            h.Health = math.min(h.Health, 100)
+            h.CameraOffset = Vector3.new(0, 0, 0)
+        end
+    end)
+
+    -- 5. Reset seluruh flag fitur/loop global
     autoAttackActive = false
     _G.VDBrutalAttack = false
     _G.VDOneHitAttack = false
@@ -4517,32 +4782,96 @@ triggerUnload = function()
     _G.VDVaccineActive = false
     _G.VDCureLagFixActive = false
     _G.PartESPGarbageCollector = false
-    
-    if _G.VDHitboxLoop then 
-        _G.VDHitboxLoop:Disconnect(); _G.VDHitboxLoop = nil 
-        pcall(function()
-            for _, player in ipairs(Players:GetPlayers()) do
-                if player ~= LocalPlayer and player.Character then
-                    local hrp = player.Character:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        hrp.Size = Vector3.new(2, 2, 1)
-                        hrp.Transparency = 1
-                    end
-                end
-            end
-        end)
-    end
+    getgenv().SpeedBoostActive = false
+    getgenv().VaultLandingActive = false
+    getgenv().PerfectLandingActive = false
+    getgenv().AntiFallActive = false
+    getgenv().VDAutoSelfGen = false
+    getgenv().VDAutoFarmGen = false
 
-    if crosshairDot then crosshairDot:Destroy(); crosshairDot = nil end
-    
-    stopPlayerESP()
+    -- 6. Bersihkan ESP & overlay UI
+    pcall(function()
+        for k in pairs(ESPConfig) do
+            if type(ESPConfig[k]) == "boolean" then ESPConfig[k] = false end
+        end
+    end)
+    pcall(function() stopPlayerESP() end)
+    pcall(function() clearObjectESPByTag("All") end)
     for _, conn in ipairs(objectESPConns) do pcall(function() conn:Disconnect() end) end
-    if fpsLabel and fpsLabel.Parent then fpsLabel.Parent:Destroy() end
-    
+    table.clear(objectESPConns)
+
+    task.wait(0.15)
+
+    if crosshairDot then pcall(function() crosshairDot:Destroy() end); crosshairDot = nil end
+    if fpsLabel and fpsLabel.Parent then pcall(function() fpsLabel.Parent:Destroy() end) end
+
+    pcall(function() if CursorGui then CursorGui:Destroy() end end)
     UserInputService.MouseIconEnabled = true
-    
-    ESPFolder:Destroy()
-    ScreenGui:Destroy()
+
+    pcall(function() if ESPFolder then ESPFolder:Destroy() end end)
+    pcall(function() if ScreenGui then ScreenGui:Destroy() end end)
+    getgenv().VDUnloading = false
+end
+
+activeCategoryName = "Contributors"
+MakeSection("CONTRIBUTORS")
+
+do
+    local contributors = {
+        { role = "👑 FOUNDER", name = "Pixecute" },
+        { role = "💻 DEVELOPER", name = "Luck" },
+        { role = "🧪 COMMIT & TESTER", name = "Ibrut" },
+    }
+    for _, c in ipairs(contributors) do
+        local card = Instance.new("Frame", Content)
+        card.Size = UDim2.new(1, 0, 0, 48)
+        card.BackgroundColor3 = Theme.SurfaceAlt
+        card.BackgroundTransparency = 0.2
+        card.BorderSizePixel = 0
+        card.LayoutOrder = nextOrder()
+        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 6)
+
+        local stroke = Instance.new("UIStroke", card)
+        stroke.Color = Theme.Border
+        stroke.Thickness = 1
+        stroke.Transparency = 0.55
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+        local accentLine = Instance.new("Frame", card)
+        accentLine.Size = UDim2.new(0, 46, 0, 2)
+        accentLine.Position = UDim2.new(0.5, 0, 1, -4)
+        accentLine.AnchorPoint = Vector2.new(0.5, 1)
+        accentLine.BackgroundColor3 = Theme.Accent
+        accentLine.BackgroundTransparency = 0.2
+        accentLine.BorderSizePixel = 0
+        Instance.new("UICorner", accentLine).CornerRadius = UDim.new(1, 0)
+
+        local roleLbl = Instance.new("TextLabel", card)
+        roleLbl.Size = UDim2.new(1, -16, 0, 16)
+        roleLbl.Position = UDim2.new(0.5, 0, 0, 7)
+        roleLbl.AnchorPoint = Vector2.new(0.5, 0)
+        roleLbl.BackgroundTransparency = 1
+        roleLbl.Text = c.role
+        roleLbl.TextColor3 = Theme.Accent
+        roleLbl.TextStrokeColor3 = Theme.Accent
+        roleLbl.TextStrokeTransparency = 0.78
+        roleLbl.Font = Enum.Font.GothamBold
+        roleLbl.TextSize = 11
+        roleLbl.TextXAlignment = Enum.TextXAlignment.Center
+
+        local nameLbl = Instance.new("TextLabel", card)
+        nameLbl.Size = UDim2.new(1, -16, 0, 18)
+        nameLbl.Position = UDim2.new(0.5, 0, 0, 23)
+        nameLbl.AnchorPoint = Vector2.new(0.5, 0)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Text = c.name
+        nameLbl.TextColor3 = Theme.Text
+        nameLbl.Font = Enum.Font.GothamBold
+        nameLbl.TextSize = 14
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Center
+
+        registerItem(card)
+    end
 end
 
 setCategory("ESP")
@@ -5141,15 +5470,6 @@ if placeId == 6739698191 or universeId == 93978595733734 or placeId == 939785957
                         end
                     end
                     return oldNamecall(self, unpack(args, 1, args.n))
-                elseif self.Name == "Spearthrow" and getgenv().VeilAutoAim then
-                    local args = {n = select("#", ...), ...}
-                    if type(getgenv().GetVeilAutoAimDir) == "function" then
-                        local newDir = getgenv().GetVeilAutoAimDir()
-                        if newDir then
-                            args[1] = newDir
-                        end
-                    end
-                    return oldNamecall(self, unpack(args, 1, args.n))
                 end
             end
             return oldNamecall(self, ...)   
@@ -5157,11 +5477,10 @@ if placeId == 6739698191 or universeId == 93978595733734 or placeId == 939785957
         if type(hookmetamethod) == "function" then
             local safeClosure = type(newcclosure) == "function" and newcclosure(namecallFunc) or namecallFunc
             oldNamecall = hookmetamethod(game, "__namecall", safeClosure)
-            print("[CIT] hookmetamethod didukung! Fitur Veil Aim & Bypass Pengaman Auto Perfect aktif.")
+            print("[CIT] hookmetamethod didukung! Fitur Bypass Pengaman Auto Perfect aktif.")
         else
             warn("[CIT] Executor Anda tidak mendukung 'hookmetamethod'.")
             warn("[CIT] Beberapa fitur berikut TIDAK AKAN BERFUNGSI:")
-            warn("[CIT] - Veil Auto Aim (Spearthrow)")
             warn("[CIT] - Bypass Pengaman Auto Perfect (KingScourgeHit)")
             if type(Notify) == "function" then
                 Notify("Peringatan", "Executor tidak support hookmetamethod! Beberapa fitur Violence tidak akan berfungsi.", 6)
