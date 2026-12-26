@@ -1581,9 +1581,10 @@ local function CreatePlayerESP(plr)
     end
 
     highlight.FillColor = espColor
-    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-    highlight.FillTransparency = 0.5
+    highlight.OutlineColor = espColor
+    highlight.FillTransparency = 0.45
     highlight.OutlineTransparency = 0
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 
     local head = plr.Character:FindFirstChild("Head")
     if head then
@@ -1728,8 +1729,8 @@ local function createObjectESP(tag, obj, displayName, color, showPercent)
     local hl = Instance.new("Highlight", holder)
     hl.Adornee = obj
     hl.FillColor = color
-    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-    hl.FillTransparency = 0.35
+    hl.OutlineColor = color
+    hl.FillTransparency = 0.4
     hl.OutlineTransparency = 0
     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 
@@ -3714,12 +3715,28 @@ MakeToggle("AutoDagger", "Auto Dagger (Parry)", function(val)
     autoParryActive = val
 end)
 
+local autoSquatActive = false
+local autoSquatDuration = 1.5
+MakeToggle("AutoSquat", "Auto Squat (Abyss Slash)", function(val)
+    autoSquatActive = val
+end)
+
+MakeSlider("Squat Duration (detik)", 0.5, 5.0, autoSquatDuration, function(val)
+    autoSquatDuration = val
+end, 1)
+
 MakeSlider("Dagger Range (studs)", 5, 30, autoParryDistance or 10, function(val)
     autoParryDistance = val
 end)
 
 task.spawn(function()
     local lastDaggerTime = 0
+    local lastSquatTime = 0
+    local squatAnimIds = {
+        -- Abysswalker slash (pindah dari Auto Parry ke Auto Squat)
+        ["109126228335696"] = true, -- slashvm
+        ["100014992013740"] = true, -- slash
+    }
     local attackAnimIds = {
         -- Slasher
         ["138606330835999"] = true, -- lungeholdvm
@@ -3755,13 +3772,13 @@ task.spawn(function()
         ["74968262036854"]  = true, -- attack
         ["82666958311998"]  = true, -- attackfr
         -- Abysswalker
-        ["106859061030976"] = true, -- lungeholdvm
-        ["109975707842369"] = true, -- attackvm
-        ["109126228335696"] = true, -- slashvm
-        ["125430111937587"] = true, -- lungehold
-        ["101636125032002"] = true, -- attack
-        ["77081789642514"]  = true, -- attack2
-        ["100014992013740"] = true, -- slash
+        ["106859061030976"] = true,  -- lungeholdvm
+        ["109975707842369"] = true,  -- attackvm
+        ["109126228335696"] = false, -- slashvm (pindah ke Auto Squat)
+        ["125430111937587"] = true,  -- lungehold
+        ["101636125032002"] = true,  -- attack
+        ["77081789642514"]  = true,  -- attack2
+        ["100014992013740"] = false, -- slash (pindah ke Auto Squat)
         -- Masked
         ["105374834496520"] = true, -- lungehold
         ["111920872708571"] = true, -- attack
@@ -3782,7 +3799,18 @@ task.spawn(function()
         ["127417297154354"] = true, -- lungehold
         ["83333467665074"]  = true, -- attack
     }
-    local attackKeywords = {"attack", "lungehold", "lunge", "slash", "hit", "m1", "stab", "strike", "melee", "chop", "kill"}
+    local attackKeywords = {"attack", "lungehold", "lunge", "hit", "m1", "stab", "strike", "melee", "chop", "kill"}
+    local function isKillerPlayingAnimSet(killerHum, animSet)
+        local animator = killerHum:FindFirstChildOfClass("Animator") or killerHum
+        for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+            local animId = track.Animation and tostring(track.Animation.AnimationId or "") or ""
+            local numId = string.match(animId, "%d+")
+            if numId and animSet[numId] == true then
+                return true
+            end
+        end
+        return false
+    end
     local function isKillerAttacking(killerChar, killerHum)
         local animator = killerHum:FindFirstChildOfClass("Animator") or killerHum
         for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
@@ -3833,7 +3861,7 @@ task.spawn(function()
 
     while true do
         task.wait(0.03)
-        if autoParryActive then
+        if autoParryActive or autoSquatActive then
             pcall(function()
                 local myChar = LocalPlayer.Character
                 local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
@@ -3846,7 +3874,9 @@ task.spawn(function()
                 updateParryRing(true, myRoot.Position, autoParryDistance)
 
                 local now = os.clock()
-                if now - lastDaggerTime < 1.0 then return end
+                local canParry = autoParryActive and (now - lastDaggerTime >= 1.0)
+                local canSquat = autoSquatActive and (now - lastSquatTime >= math.max(0.8, autoSquatDuration + 0.1))
+                if not canParry and not canSquat then return end
 
                 for _, p in ipairs(Players:GetPlayers()) do
                     if p ~= LocalPlayer and (p:GetAttribute("Role") == "Killer" or (p.Team and p.Team.Name == "Killer")) then
@@ -3855,25 +3885,37 @@ task.spawn(function()
                         local kHum = kChar and kChar:FindFirstChildOfClass("Humanoid")
                         if kRoot and kHum and kHum.Health > 0 then
                             local dist = (kRoot.Position - myRoot.Position).Magnitude
-                            if dist <= autoParryDistance and isKillerAttacking(kChar, kHum) then
-                                local dagger = myChar:FindFirstChild("Parrying Dagger") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Parrying Dagger"))
-                                if dagger then
-                                    lastDaggerTime = now
-                                    if dagger.Parent ~= myChar then
-                                        myHum:EquipTool(dagger)
-                                        task.wait(0.03)
-                                    end
+                            if dist <= autoParryDistance then
+                                if canSquat and isKillerPlayingAnimSet(kHum, squatAnimIds) then
+                                    lastSquatTime = now
                                     local vim = game:GetService("VirtualInputManager")
-                                    local mPos = UserInputService:GetMouseLocation()
-                                    vim:SendMouseButtonEvent(mPos.X, mPos.Y, 1, true, game, 0)
-                                    task.delay(0.05, function()
+                                    vim:SendKeyEvent(true, Enum.KeyCode.LeftControl, false, game)
+                                    task.delay(autoSquatDuration, function()
                                         pcall(function()
-                                            local curPos = UserInputService:GetMouseLocation()
-                                            vim:SendMouseButtonEvent(curPos.X, curPos.Y, 1, false, game, 0)
+                                            vim:SendKeyEvent(false, Enum.KeyCode.LeftControl, false, game)
                                         end)
                                     end)
+                                    break
+                                elseif canParry and isKillerAttacking(kChar, kHum) then
+                                    local dagger = myChar:FindFirstChild("Parrying Dagger") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("Parrying Dagger"))
+                                    if dagger then
+                                        lastDaggerTime = now
+                                        if dagger.Parent ~= myChar then
+                                            myHum:EquipTool(dagger)
+                                            task.wait(0.03)
+                                        end
+                                        local vim = game:GetService("VirtualInputManager")
+                                        local mPos = UserInputService:GetMouseLocation()
+                                        vim:SendMouseButtonEvent(mPos.X, mPos.Y, 1, true, game, 0)
+                                        task.delay(0.05, function()
+                                            pcall(function()
+                                                local curPos = UserInputService:GetMouseLocation()
+                                                vim:SendMouseButtonEvent(curPos.X, curPos.Y, 1, false, game, 0)
+                                            end)
+                                        end)
+                                    end
+                                    break
                                 end
-                                break
                             end
                         end
                     end
