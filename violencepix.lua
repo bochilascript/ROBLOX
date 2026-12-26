@@ -2454,22 +2454,64 @@ activeCategoryName = "Survivor"
 MakeSection("AUTO ESCAPE")
 
 _G.AutoShootTargetType = "Killer"
-_G.AutoShootSurvivorName = ""
 
-MakeToggle("AutoShootTargetKiller", "Auto Shoot Target: Killer", function(val)
-    if val then _G.AutoShootTargetType = "Killer" end
-end)
+local function getClosestKillerCharacter()
+    local char = LocalPlayer.Character
+    local myHrp = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
+    local myPos = myHrp and myHrp.Position
+    local closest, shortest = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            local role = p:GetAttribute("Role")
+            if not role and p.Team then
+                role = p.Team.Name
+            end
+            if role and string.lower(tostring(role)) == "killer" then
+                local kChar = p.Character
+                if kChar then
+                    local kPart = kChar:FindFirstChild("HumanoidRootPart") or kChar:FindFirstChild("Head") or kChar.PrimaryPart
+                    local kHum = kChar:FindFirstChildOfClass("Humanoid")
+                    if kPart and (not kHum or kHum.Health > 0) then
+                        local dist = myPos and (kPart.Position - myPos).Magnitude or 0
+                        if dist < shortest then
+                            shortest = dist
+                            closest = kChar
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
 
-MakeToggle("AutoShootTargetSurvivor", "Auto Shoot Target: Survivor", function(val)
-    if val then _G.AutoShootTargetType = "Survivor" end
-end)
-
-MakeTextBox("Auto Shoot Target Survivor Name", "", function(val)
-    _G.AutoShootSurvivorName = tostring(val)
-end)
-
-MakeToggle("AutoShootTargetSCP", "Auto Shoot Target: SCP/Zombie", function(val)
-    if val then _G.AutoShootTargetType = "SCP" end
+getgenv().VDFastVaultActive = false
+getgenv().VDSurvivorVaultOrigEval = getgenv().VDSurvivorVaultOrigEval or nil
+MakeToggle("FastVault", "Always Fast Vault", function(val)
+    getgenv().VDFastVaultActive = val
+    pcall(function()
+        local mods = ReplicatedStorage:FindFirstChild("Modules")
+        local surv = mods and mods:FindFirstChild("Survivors")
+        local svMod = surv and surv:FindFirstChild("SurvivorVault")
+        if svMod and svMod:IsA("ModuleScript") then
+            local sv = require(svMod)
+            if type(sv) == "table" and type(sv.evaluate) == "function" then
+                if val then
+                    if not getgenv().VDSurvivorVaultOrigEval then
+                        getgenv().VDSurvivorVaultOrigEval = sv.evaluate
+                    end
+                    sv.evaluate = function(...)
+                        if getgenv().VDFastVaultActive then
+                            return true, "ready", 99
+                        end
+                        return getgenv().VDSurvivorVaultOrigEval(...)
+                    end
+                elseif getgenv().VDSurvivorVaultOrigEval then
+                    sv.evaluate = getgenv().VDSurvivorVaultOrigEval
+                end
+            end
+        end
+    end)
 end)
 
 local function ShootKiller()
@@ -2509,71 +2551,7 @@ local function ShootKiller()
         task.wait(0.1)
     end
     
-    local closestTarget = nil
-    local shortestDistance = math.huge
-    local targetType = _G.AutoShootTargetType or "Killer"
-    local targetName = _G.AutoShootSurvivorName or ""
-    
-    if targetType == "Killer" or targetType == "Survivor" then
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
-                local isValid = false
-                if targetType == "Killer" and (p:GetAttribute("Role") == "Killer" or (p.Team and p.Team.Name == "Killer")) then
-                    isValid = true
-                elseif targetType == "Survivor" and targetName ~= "" then
-                    if string.find(string.lower(p.DisplayName), string.lower(targetName)) or string.find(string.lower(p.Name), string.lower(targetName)) then
-                        isValid = true
-                    end
-                end
-                
-                if isValid then
-                    local dist = (p.Character.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude
-                    if dist < shortestDistance then
-                        shortestDistance = dist
-                        closestTarget = p.Character
-                    end
-                end
-            end
-        end
-        
-        if not closestTarget then
-            for _, p in ipairs(Players:GetPlayers()) do
-                if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
-                    local isValid = false
-                    if targetType == "Killer" and (p:GetAttribute("Role") == "Killer" or (p.Team and p.Team.Name == "Killer")) then
-                        isValid = true
-                    elseif targetType == "Survivor" and targetName ~= "" then
-                        if string.find(string.lower(p.DisplayName), string.lower(targetName)) or string.find(string.lower(p.Name), string.lower(targetName)) then
-                            isValid = true
-                        end
-                    end
-                    
-                    if isValid then
-                        local dist = (p.Character.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude
-                        if dist < shortestDistance then
-                            shortestDistance = dist
-                            closestTarget = p.Character
-                        end
-                    end
-                end
-            end
-        end
-    elseif targetType == "SCP" then
-        local mapFolder = workspace:FindFirstChild("Map") or workspace:FindFirstChild("MapLighting")
-        local rootArea = mapFolder or workspace
-        for _, obj in ipairs(rootArea:GetDescendants()) do
-            if obj:IsA("Model") and string.match(string.lower(obj.Name), "^scp%d*$") then
-                local root = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChild("Head") or obj.PrimaryPart
-                if root then
-                    local dist = (root.Position - char.HumanoidRootPart.Position).Magnitude
-                    if dist < shortestDistance then
-                        shortestDistance = dist
-                        closestTarget = obj
-                    end
-                end
-            end
-        end
-    end
+    local closestTarget = getClosestKillerCharacter()
     
     if closestTarget then
         local remote = ReplicatedStorage:FindFirstChild("Remotes")
@@ -2642,9 +2620,7 @@ local function ShootKiller()
 
                         
                         if success then
-                            local targetDisplay = targetType
-                            if targetType == "SCP" then targetDisplay = "SCP/Zombie" end
-                            Notify("Auto Escape", "Shot fired at " .. targetDisplay .. "!", 3)
+                            Notify("Auto Escape", "Shot fired at Killer!", 3)
                         else
                             Notify("Auto Escape", "Shoot Error: " .. tostring(err), 4)
                             warn("[CIT ERROR] Shoot failed:", err)
@@ -2745,14 +2721,19 @@ if UserInputService.TouchEnabled then
     CreateMobileEscapeButton()
 end
 
+getgenv().VDAutoShootKeyE = false
+MakeToggle("AutoShootKeyE", "Enable Keybind [E] Shoot", function(val)
+    getgenv().VDAutoShootKeyE = val
+end)
+
 MakeButton("Auto Shoot (Escape Carry) [E]", function()
     ShootKiller()
 end)
 
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.E then
+    if gameProcessed or UserInputService:GetFocusedTextBox() then return end
+    if input.KeyCode == Enum.KeyCode.E and getgenv().VDAutoShootKeyE then
         ShootKiller()
     end
 end)
@@ -5187,6 +5168,34 @@ getgenv().InitializeAutoPerfect = function()
                 
                 if not getgenv().AutoPerfectActive then return end
                 if HeartbeatConnection then HeartbeatConnection:Disconnect() end
+                if not getgenv()._AutoPerfectUnstickConn then
+                    getgenv()._AutoPerfectUnstickConn = UserInputService.InputBegan:Connect(function(input, gp)
+                        if gp or not getgenv().AutoPerfectActive then return end
+                        if input.KeyCode == Enum.KeyCode.W or input.KeyCode == Enum.KeyCode.A or input.KeyCode == Enum.KeyCode.S or input.KeyCode == Enum.KeyCode.D then
+                            pcall(function()
+                                if check and check.Visible then return end
+                                local char = LocalPlayer.Character
+                                local ci = char and char:FindFirstChild("CheckInterractable")
+                                if ci and ci:GetAttribute("isRepairing") then
+                                    ci:SetAttribute("isRepairing", false)
+                                    local hrp = char:FindFirstChild("HumanoidRootPart")
+                                    if hrp then
+                                        pcall(function() game:GetService("CollectionService"):RemoveTag(hrp, "doing action") end)
+                                    end
+                                    local hum = char:FindFirstChildOfClass("Humanoid")
+                                    if hum then
+                                        hum.AutoRotate = true
+                                        if hum.WalkSpeed < 16 then hum.WalkSpeed = 16 end
+                                    end
+                                    local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+                                    local mech = remotes and remotes:FindFirstChild("Mechanics")
+                                    local cancel = mech and mech:FindFirstChild("cancelaction")
+                                    if cancel then cancel:FireServer() end
+                                end
+                            end)
+                        end
+                    end)
+                end
                 
                 local hasPressedForThisCycle = false
                 local lastDiff = nil
@@ -5195,7 +5204,7 @@ getgenv().InitializeAutoPerfect = function()
                 local tp = check:FindFirstChild("TrapPerfect")
                 local tg = check:FindFirstChild("TrapGoal")
                 HeartbeatConnection = RunService.Heartbeat:Connect(function()
-                    if not getgenv().AutoPerfectActive then
+                    if not getgenv().AutoPerfectActive or not check.Visible then
                         if HeartbeatConnection then HeartbeatConnection:Disconnect() HeartbeatConnection = nil end
                         return
                     end
@@ -5209,22 +5218,41 @@ getgenv().InitializeAutoPerfect = function()
                     local lr, gr = line.Rotation % 360, activeGoal.Rotation % 360
                     local currentDiff = (lr - gr) % 360
                     
-                    if currentDiff < 90 or currentDiff > 150 then
+                    if currentDiff < 85 or currentDiff > 155 then
                         hasPressedForThisCycle = false
                     end
                     
                     if not hasPressedForThisCycle and (os.clock() - (getgenv()._AutoPerfectLastPress or 0)) >= 0.25 then
                         local shouldPress = false
-                        if currentDiff >= 104 and currentDiff <= 112 then
-                            shouldPress = true
-                        elseif lastDiff then
-                            local sweep = (currentDiff - lastDiff) % 360
-                            local targetOffset = (108 - lastDiff) % 360
-                            local revSweep = (lastDiff - currentDiff) % 360
-                            local revTargetOffset = (lastDiff - 108) % 360
-                            if (sweep < 90 and targetOffset <= sweep) or (revSweep < 90 and revTargetOffset <= revSweep) then
-                                shouldPress = true
+                        local targetCenter = 108
+                        if lastDiff then
+                            local delta = ((currentDiff - lastDiff + 180) % 360) - 180
+                            if math.abs(delta) < 40 then
+                                if delta >= 0 then
+                                    if currentDiff >= 105.5 and currentDiff <= 110.5 then
+                                        shouldPress = true
+                                    else
+                                        local sweep = (currentDiff - lastDiff) % 360
+                                        local targetOffset = (targetCenter - lastDiff) % 360
+                                        if sweep < 40 and targetOffset <= sweep then
+                                            shouldPress = true
+                                        end
+                                    end
+                                else
+                                    local ccwPred = (currentDiff + delta) % 360
+                                    if ccwPred >= 106 and ccwPred <= 111.5 then
+                                        shouldPress = true
+                                    else
+                                        local revSweep = (lastDiff - ccwPred) % 360
+                                        local revTargetOffset = (lastDiff - targetCenter) % 360
+                                        if revSweep < 40 and revTargetOffset <= revSweep then
+                                            shouldPress = true
+                                        end
+                                    end
+                                end
                             end
+                        elseif currentDiff >= 106 and currentDiff <= 110.5 then
+                            shouldPress = true
                         end
                         
                         if shouldPress then
@@ -5511,6 +5539,25 @@ if placeId == 6739698191 or universeId == 93978595733734 or placeId == 939785957
                             args[2] = "success"
                         end
                     end
+                    return oldNamecall(self, unpack(args, 1, args.n))
+                elseif (self.Name == "VaultEvent" or self.Name == "VaultCompleteEvent") and getgenv().VDFastVaultActive then
+                    local args = {n = select("#", ...), ...}
+                    if self.Name == "VaultEvent" then
+                        args[2] = true
+                        args[5] = "fast"
+                        if args.n < 5 then args.n = 5 end
+                    elseif self.Name == "VaultCompleteEvent" then
+                        args[2] = true
+                        if args.n < 2 then args.n = 2 end
+                    end
+                    task.spawn(function()
+                        pcall(function()
+                            local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+                            local win = remotes and remotes:FindFirstChild("Window")
+                            local fastEv = win and win:FindFirstChild("fastvault")
+                            if fastEv then fastEv:FireServer(LocalPlayer) end
+                        end)
+                    end)
                     return oldNamecall(self, unpack(args, 1, args.n))
                 end
             end
